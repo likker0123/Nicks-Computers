@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090d">
+  <title>Admin Dashboard | Nicks Computers</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin-body">
+
+  <!-- ==========================================
+       LOGIN OVERLAY
+       ========================================== -->
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-card">
+      <div class="login-brand">
+        <span class="brand-mark">N</span>
+        <div>
+          <h2>NICKS <span class="brand-accent">COMPUTERS</span></h2>
+          <span class="login-badge">ADMIN PORTAL</span>
+        </div>
+      </div>
+      
+      <p class="login-desc">Enter your admin password or PIN to manage products and update store prices.</p>
+
+      <form id="loginForm" class="login-form">
+        <div class="input-group">
+          <label for="adminPass">Admin Password / PIN</label>
+          <div class="password-wrapper">
+            <input type="password" id="adminPass" placeholder="Enter password (default: admin123)" required autocomplete="current-password">
+            <button type="button" id="togglePassBtn" class="toggle-pass" aria-label="Toggle password visibility">👁️</button>
+          </div>
+        </div>
+
+        <div class="login-remember">
+          <label class="checkbox-label">
+            <input type="checkbox" id="rememberMe" checked>
+            <span>Keep me logged in on this browser</span>
+          </label>
+        </div>
+
+        <button type="submit" class="button button-primary button-block">
+          Unlock Dashboard <span>→</span>
+        </button>
+
+        <p class="login-hint">
+          💡 Default password is: <code>admin123</code><br>
+          <small>(You can change this password anytime inside the dashboard)</small>
+        </p>
+      </form>
+      <div class="login-footer">
+        <a href="index.html" class="text-link">← Return to Nicks Computers Website</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       ADMIN APP MAIN CONTAINER
+       ========================================== -->
+  <div id="adminApp" class="admin-app" style="display: none;">
+    
+    <!-- Top Navigation Header -->
+    <header class="admin-header">
+      <div class="admin-header-inner">
+        <div class="admin-brand-wrap">
+          <a class="brand" href="index.html" title="Go to Storefront">
+            <span class="brand-mark">N</span>
+            <span>NICKS<span class="brand-accent"> COMPUTERS</span></span>
+          </a>
+          <span class="admin-tag">STORE MANAGER</span>
+          <span class="sync-indicator" title="Connected to LocalStorage">
+            <span class="pulse-dot"></span> Live Sync
+          </span>
+        </div>
+
+        <div class="admin-header-actions">
+          <a href="index.html" target="_blank" class="button button-secondary button-sm" title="Open storefront in new tab">
+            <span>🌐 View Store</span> ↗
+          </a>
+          <button id="changePinBtn" class="button button-secondary button-sm" title="Change Admin Password">
+            🔑 Change PIN
+          </button>
+          <button id="logoutBtn" class="button button-secondary button-sm btn-logout" title="Log out">
+            🚪 Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Admin Content -->
+    <main class="admin-main">
+      
+      <!-- Metrics Overview Ribbon -->
+      <section class="admin-metrics-grid">
+        <div class="metric-card">
+          <div class="metric-icon">📦</div>
+          <div class="metric-content">
+            <span class="metric-label">Total Products</span>
+            <span id="metricTotalProducts" class="metric-value">0</span>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon">🏷️</div>
+          <div class="metric-content">
+            <span class="metric-label">Categories</span>
+            <span id="metricCategories" class="metric-value">0</span>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon">💰</div>
+          <div class="metric-content">
+            <span class="metric-label">Fixed Priced</span>
+            <span id="metricPricedCount" class="metric-value">0</span>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon">💬</div>
+          <div class="metric-content">
+            <span class="metric-label">Quote On Request</span>
+            <span id="metricQuoteCount" class="metric-value">0</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Action Toolbar -->
+      <section class="admin-toolbar">
+        <div class="toolbar-left">
+          <button id="openAddModalBtn" class="button button-primary">
+            <span>➕</span> Add New Product
+          </button>
+          <button id="openBulkPriceBtn" class="button button-secondary">
+            <span>⚡</span> Bulk Price Increase / Decrease
+          </button>
+        </div>
+
+        <div class="toolbar-right">
+          <button id="exportDataBtn" class="button button-secondary button-sm" title="Export or backup store data">
+            💾 Backup / Export Code
+          </button>
+          <button id="resetDefaultsBtn" class="button button-secondary button-sm btn-danger-soft" title="Restore original 12 products">
+            ↺ Reset Defaults
+          </button>
+        </div>
+      </section>
+
+      <!-- Filters, Search & Sorting -->
+      <section class="admin-filter-bar">
+        <div class="filter-search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="search" id="adminSearchInput" placeholder="Search product name, category, or specs...">
+        </div>
+
+        <div class="filter-controls">
+          <div class="select-wrap">
+            <label for="adminCategorySelect">Category:</label>
+            <select id="adminCategorySelect">
+              <option value="All">All Categories</option>
+            </select>
+          </div>
+
+          <div class="select-wrap">
+            <label for="adminSortSelect">Sort by:</label>
+            <select id="adminSortSelect">
+              <option value="default">Default Order</option>
+              <option value="name-asc">Name (A → Z)</option>
+              <option value="name-desc">Name (Z → A)</option>
+              <option value="price-asc">Price (Low → High)</option>
+              <option value="price-desc">Price (High → Low)</option>
+            </select>
+          </div>
+
+          <div class="stepper-config" title="Set standard increase/decrease step for + and - buttons">
+            <label for="priceStepInput">Quick Step:</label>
+            <select id="priceStepInput">
+              <option value="100">₹100</option>
+              <option value="500" selected>₹500</option>
+              <option value="1000">₹1,000</option>
+              <option value="2000">₹2,000</option>
+              <option value="5000">₹5,000</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Products Management Table / Cards -->
+      <section class="admin-products-section">
+        <div class="section-title-row">
+          <h3>Products Inventory &amp; Live Price Controller</h3>
+          <span id="productCountBadge" class="count-badge">Showing 0 products</span>
+        </div>
+
+        <div id="adminProductList" class="admin-product-list">
+          <!-- Dynamically populated product cards -->
+        </div>
+
+        <div id="adminEmptyState" class="empty-state" style="display: none;">
+          <p>No products match your search or filter. Try a different query or add a new product.</p>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="admin-footer">
+      <div>Nicks Computers &bull; Admin Management System &bull; Direct WhatsApp / Email Sync</div>
+      <a href="index.html" class="text-link">Back to Website ↗</a>
+    </footer>
+
+  </div>
+
+  <!-- ==========================================
+       MODAL: ADD / EDIT PRODUCT
+       ========================================== -->
+  <div id="productModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3 id="modalTitle">Add New Product</h3>
+        <button type="button" class="modal-close-btn" id="closeProductModal">&times;</button>
+      </div>
+
+      <div class="modal-body modal-grid-layout">
+        <!-- Form Fields -->
+        <form id="productForm" class="product-form">
+          <input type="hidden" id="editProductId" value="">
+
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label for="formProdName">Product Name *</label>
+              <input type="text" id="formProdName" placeholder="e.g. NVIDIA RTX 4070 Super 12GB OC" required>
+            </div>
+            <div class="form-group flex-1">
+              <label for="formProdCategory">Category *</label>
+              <input type="text" id="formProdCategory" list="categoryDatalist" placeholder="Select or type..." required>
+              <datalist id="categoryDatalist">
+                <option value="PCs & Builds">
+                <option value="Processors (CPU)">
+                <option value="Graphics Cards (GPU)">
+                <option value="Motherboards">
+                <option value="RAM & Memory">
+                <option value="Storage (SSD/HDD)">
+                <option value="Power Supplies (PSU)">
+                <option value="Cabinets & Cases">
+                <option value="Cooling Solutions">
+                <option value="Accessories & Peripherals">
+              </datalist>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label for="formProdPrice">Price *</label>
+              <div class="price-input-container">
+                <input type="text" id="formProdPrice" placeholder="e.g. ₹59,999 or Ask for price" required>
+              </div>
+              <div class="quick-price-chips">
+                <button type="button" class="chip-btn" data-set-price="Ask for quote">Ask for quote</button>
+                <button type="button" class="chip-btn" data-set-price="Ask for price">Ask for price</button>
+                <button type="button" class="chip-btn" data-set-price="₹15,000">₹15k</button>
+                <button type="button" class="chip-btn" data-set-price="₹35,000">₹35k</button>
+                <button type="button" class="chip-btn" data-set-price="₹75,000">₹75k</button>
+              </div>
+            </div>
+
+            <div class="form-group flex-1">
+              <label for="formProdBadge">Badge / Label</label>
+              <input type="text" id="formProdBadge" placeholder="e.g. GPU, HOT, NEW, GAMING RIG" value="FEATURED">
+              <div class="quick-badge-chips">
+                <button type="button" class="chip-btn" data-set-badge="HOT 🔥">HOT 🔥</button>
+                <button type="button" class="chip-btn" data-set-badge="NEW ARRIVAL">NEW</button>
+                <button type="button" class="chip-btn" data-set-badge="BESTSELLER">BESTSELLER</button>
+                <button type="button" class="chip-btn" data-set-badge="CUSTOM RIG">RIG</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Product Image (Drag &amp; Drop or Upload)</label>
+            <input type="hidden" id="formProdSymbol" value="🖥️">
+            <input type="file" id="formProdImageFile" accept="image/*" style="display: none;">
+
+            <!-- Drag and Drop Box -->
+            <div class="drop-zone" id="imageDropZone" tabindex="0" role="button" aria-label="Upload product image">
+              <!-- Default Placeholder State -->
+              <div class="drop-zone-prompt" id="dropZonePrompt">
+                <div class="drop-zone-icon">🖼️</div>
+                <div class="drop-zone-title">Drag &amp; Drop product image here</div>
+                <div class="drop-zone-sub">or <span class="drop-browse-link">browse from your computer</span></div>
+                <div class="drop-zone-hint">Supports PNG, JPG, JPEG, WEBP</div>
+              </div>
+
+              <!-- Uploaded Preview State -->
+              <div class="drop-zone-preview" id="dropZonePreview" style="display: none;">
+                <div class="drop-preview-img-wrap">
+                  <img id="dropPreviewImg" src="" alt="Product preview">
+                </div>
+                <div class="drop-preview-actions">
+                  <button type="button" class="btn-drop-action btn-change-img" id="changeImageBtn">🔄 Change</button>
+                  <button type="button" class="btn-drop-action btn-remove-img" id="removeImageBtn">✕ Remove</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Optional Emoji Picker Fallback -->
+            <details class="emoji-picker-dropdown">
+              <summary class="emoji-dropdown-summary">Or choose an icon/emoji instead ▾</summary>
+              <div class="emoji-picker-row" style="margin-top: 8px;">
+                <button type="button" class="emoji-btn" data-emoji="🖥️">🖥️</button>
+                <button type="button" class="emoji-btn" data-emoji="⚙️">⚙️</button>
+                <button type="button" class="emoji-btn" data-emoji="💻">💻</button>
+                <button type="button" class="emoji-btn" data-emoji="🔲">🔲</button>
+                <button type="button" class="emoji-btn" data-emoji="▧">▧</button>
+                <button type="button" class="emoji-btn" data-emoji="🖧">🖧</button>
+                <button type="button" class="emoji-btn" data-emoji="▤">▤</button>
+                <button type="button" class="emoji-btn" data-emoji="💾">💾</button>
+                <button type="button" class="emoji-btn" data-emoji="⚡">⚡</button>
+                <button type="button" class="emoji-btn" data-emoji="🗄️">🗄️</button>
+                <button type="button" class="emoji-btn" data-emoji="❄️">❄️</button>
+                <button type="button" class="emoji-btn" data-emoji="🎮">🎮</button>
+              </div>
+            </details>
+          </div>
+
+          <div class="form-group">
+            <label for="formProdDesc">Specifications / Description</label>
+            <textarea id="formProdDesc" rows="3" placeholder="Enter key specifications, warranty info, and features..."></textarea>
+          </div>
+
+          <div class="modal-form-actions">
+            <button type="button" class="button button-secondary" id="cancelProductBtn">Cancel</button>
+            <button type="submit" class="button button-primary" id="saveProductBtn">Save Product ✦</button>
+          </div>
+        </form>
+
+        <!-- Live Preview Card -->
+        <div class="modal-preview-panel">
+          <span class="preview-label">LIVE STOREFRONT PREVIEW</span>
+          <div class="preview-card-wrap">
+            <article class="product-card" id="previewCard">
+              <div class="product-visual">
+                <span class="product-badge" id="previewBadge">GAMING RIG</span>
+                <span class="product-symbol" id="previewSymbol">🖥️</span>
+              </div>
+              <div class="product-info">
+                <div class="product-category" id="previewCategory">PCs &amp; Builds</div>
+                <h3 id="previewTitle">Custom Gaming Desktop PC</h3>
+                <p id="previewDesc">Custom-configured gaming rig with Intel Core / AMD Ryzen &amp; RTX 40-Series GPU.</p>
+                <div class="product-bottom">
+                  <span class="product-price" id="previewPrice">Ask for quote</span>
+                  <span class="enquire-button" style="pointer-events: none;">✆ Enquire ↗</span>
+                </div>
+              </div>
+            </article>
+          </div>
+          <small class="preview-note">This is exactly how visitors will see this product on the main catalogue page.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: BULK PRICE ADJUSTER
+       ========================================== -->
+  <div id="bulkPriceModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>⚡ Bulk Price Increase / Decrease</h3>
+        <button type="button" class="modal-close-btn" id="closeBulkModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-intro">Quickly increase or decrease prices for all products or a specific category in one click.</p>
+
+        <form id="bulkPriceForm" class="bulk-form">
+          <div class="form-group">
+            <label for="bulkCategory">Target Category</label>
+            <select id="bulkCategory">
+              <option value="All">All Categories (Entire Store)</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label for="bulkAction">Action</label>
+              <select id="bulkAction">
+                <option value="increase">Increase Price (+)</option>
+                <option value="decrease">Decrease Price (-)</option>
+              </select>
+            </div>
+
+            <div class="form-group flex-1">
+              <label for="bulkType">Adjustment Type</label>
+              <select id="bulkType">
+                <option value="fixed">Fixed Amount (₹)</option>
+                <option value="percent">Percentage (%)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="bulkValue">Amount / Value *</label>
+            <div class="input-with-affix">
+              <span id="bulkAffix" class="affix">₹</span>
+              <input type="number" id="bulkValue" placeholder="e.g. 500" min="1" step="any" required>
+            </div>
+            <div class="quick-bulk-chips">
+              <button type="button" class="chip-btn" data-bulk-val="500">₹500</button>
+              <button type="button" class="chip-btn" data-bulk-val="1000">₹1,000</button>
+              <button type="button" class="chip-btn" data-bulk-val="2000">₹2,000</button>
+              <button type="button" class="chip-btn" data-bulk-val="5000">₹5,000</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="bulkSkipQuote" checked>
+              <span>Skip products with "Ask for quote" or non-numeric prices</span>
+            </label>
+          </div>
+
+          <div class="bulk-impact-box">
+            <span>Estimated impact:</span>
+            <strong id="bulkImpactCount">0 products will be updated</strong>
+          </div>
+
+          <div class="modal-form-actions">
+            <button type="button" class="button button-secondary" id="cancelBulkBtn">Cancel</button>
+            <button type="submit" class="button button-primary">Apply Price Adjustment ✦</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: EXPORT / BACKUP DATA
+       ========================================== -->
+  <div id="exportModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3>💾 Store Data Backup &amp; Code Sync</h3>
+        <button type="button" class="modal-close-btn" id="closeExportModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-intro">
+          All changes are automatically saved to your browser's LocalStorage. You can also export the clean JavaScript code below to replace in <code>script.js</code> so your changes are permanently committed into your website repository!
+        </p>
+
+        <div class="export-actions-row">
+          <button id="copyJsCodeBtn" class="button button-primary button-sm">
+            📋 Copy Code for script.js
+          </button>
+          <button id="downloadJsonBtn" class="button button-secondary button-sm">
+            📥 Download JSON Backup
+          </button>
+          <label class="button button-secondary button-sm btn-upload-label">
+            📤 Import JSON Backup
+            <input type="file" id="importJsonInput" accept=".json" style="display: none;">
+          </label>
+        </div>
+
+        <div class="code-preview-wrap">
+          <label>JavaScript Catalogue Code (<code>products</code> array):</label>
+          <textarea id="exportCodeText" readonly rows="12" class="export-textarea"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: CHANGE ADMIN PIN
+       ========================================== -->
+  <div id="pinModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>🔑 Change Admin Password / PIN</h3>
+        <button type="button" class="modal-close-btn" id="closePinModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <form id="changePinForm">
+          <div class="form-group">
+            <label for="currentPinInput">Current Password / PIN</label>
+            <input type="password" id="currentPinInput" placeholder="Enter current password" required>
+          </div>
+
+          <div class="form-group">
+            <label for="newPinInput">New Password / PIN</label>
+            <input type="password" id="newPinInput" placeholder="Enter new password (min 4 characters)" minlength="4" required>
+          </div>
+
+          <div class="form-group">
+            <label for="confirmPinInput">Confirm New Password / PIN</label>
+            <input type="password" id="confirmPinInput" placeholder="Re-enter new password" minlength="4" required>
+          </div>
+
+          <div class="modal-form-actions">
+            <button type="button" class="button button-secondary" id="cancelPinBtn">Cancel</button>
+            <button type="submit" class="button button-primary">Update Password</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

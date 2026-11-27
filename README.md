@@ -1,68 +1,68 @@
 # Nicks Computers
 
-Responsive gaming & workstation PC catalogue website with built-in **Customer Authentication (Login/Register)**, **Shopping Cart**, **Razorpay Payment Gateway**, and **WhatsApp Order Sync**.
+Responsive gaming & workstation PC catalogue website specializing in **Custom PC Builds** and **Genuine PC Components** with instant **WhatsApp & Email Enquiry Integration**.
 
 ---
 
-## 🚀 Key Features Added
+## 🚀 Catalogue Features
 
-1. **Authentication System (Login & Register)**:
-   - **Sign In / Create Account**: Users can create an account or log in with their email and password.
-   - **1-Click Demo Login**: Quick button to test login instantly without filling out credentials.
-   - **Profile Dropdown**: Displays customer name, email, avatar, "My Orders" link, and Logout button.
-   - **Persistence**: Sessions and users are stored securely in `localStorage` so logins persist on reload.
+1. **Custom PCs & Workstations**:
+   - Custom Gaming Desktop PCs
+   - Workstation & Creator PCs
+   - Personalised Custom Build Consultations
+   - Business & Office Desktops
 
-2. **Shopping Cart & Checkout**:
-   - **Cart Drawer**: Smooth slide-in cart showing items, thumbnails, quantities, price calculations, and subtotal.
-   - **Quick Buy**: "Buy Now" button on any product directly opens checkout for that product.
-   - **Quantity Controls**: Adjust item counts or remove items with real-time total updates.
-   - **Auto-Fill Details**: Automatically pulls logged-in user's name, email, and phone into checkout delivery fields.
+2. **All PC Components**:
+   - Processors (Intel Core & AMD Ryzen CPUs)
+   - Graphics Cards (NVIDIA GeForce RTX & AMD Radeon GPUs)
+   - Motherboards (Intel & AMD Platforms)
+   - RAM & Memory (High-frequency DDR4 & DDR5 RGB)
+   - Storage (Gen4/Gen5 NVMe M.2 SSDs & HDDs)
+   - Power Supply Units (80+ Certified SMPS / PSUs)
+   - Cabinets & Cases (Airflow & Dual-Chamber Tempered Glass)
+   - CPU Cooling (240mm/360mm AIO Liquid Coolers & Air Coolers)
 
-3. **Razorpay Payment Gateway Integration**:
-   - **Official Razorpay Checkout SDK**: Loaded securely via `https://checkout.razorpay.com/v1/checkout.js`.
-   - **Payment Modes Supported**: UPI (Google Pay, PhonePe, Paytm), Credit & Debit Cards, NetBanking, and Wallets.
-   - **Configurable Key ID**: Set your own Razorpay Key ID at the top of `script.js` (`RAZORPAY_KEY_ID`).
-   - **Instant Order Receipt**: Upon successful payment, an order confirmation modal appears with Razorpay Payment ID, Order ID, and amount paid.
-   - **WhatsApp Order Confirmation**: One-click button to send complete receipt details to Nicks Computers WhatsApp number.
-
-4. **"My Orders" Modal**:
-   - View past Razorpay transactions, order timestamps, shipping address, and paid amounts anytime from the navigation or user menu.
+3. **Instant Direct Enquiries**:
+   - **Enquire Button on Every Product**: Automatically crafts pre-filled WhatsApp enquiry messages specifying the item name, category, and quote request.
+   - **Multi-channel Contact**: Support via WhatsApp, Direct Phone Call (`+91 7982179684`), and Email (`singhayush5304@gmail.com`).
+   - **Live Category Filters & Instant Search**: Filter by PC builds or any component category, plus real-time text search.
 
 ---
 
-## ⚙️ Configuration Setup
+## 🛠️ Admin Dashboard (Store Manager & Price Controller)
 
-Open `script.js` and update the top configuration section:
+Manage your store live directly in the browser:
+
+- **Direct URL**: Open `admin.html` (or click **Admin 🔒** in header/footer, or press `Alt + A`).
+- **Default Password**: `admin123` *(Can be changed anytime inside the dashboard)*.
+- **Key Features**:
+  1. **Add New Products**: Add name, category, price, custom badge, emoji symbol or direct image URL, and specifications. Includes real-time live preview before saving.
+  2. **Price Increase / Decrease System**:
+     - Dedicated `[+]` and `[-]` stepper buttons next to each product.
+     - Quick chips (`+₹100`, `+₹500`, `+₹1k`, `+₹5k`, `-₹500`, etc.).
+     - Direct numeric or custom text price editing (e.g. `₹59,999` or `Ask for quote`).
+  3. **Bulk Price Modifier**: Increase or decrease all products (or a specific category) by fixed ₹ amount or % in 1-click.
+  4. **Live Synchronization**: Changes in the admin panel immediately reflect on the customer-facing `index.html` across all open tabs.
+  5. **Data Backup & Code Export**: Export updated JavaScript code or download JSON backup to permanently commit changes to your repository.
+  6. **Security**: Password/PIN protection with "Remember me" option.
+
+---
+
+## ⚙️ Configuration
+
+Open `script.js` and configure your store details:
 
 ```javascript
-// 1. Your WhatsApp business number (digits only, with country code)
-const WHATSAPP_NUMBER = "919876543210"; 
-
-// 2. Your Razorpay Key ID (from Razorpay Dashboard > Settings > API Keys)
-// Example test key: "rzp_test_51AbCdEfGhIjKl"
-// Example live key: "rzp_live_xxxxxxxxxxxx"
-const RAZORPAY_KEY_ID = "rzp_test_51AbCdEfGhIjKl";
+const WHATSAPP_NUMBER = "917982179684";
+const STORE_EMAIL = "singhayush5304@gmail.com";
 ```
-
-> **Note**: If you run with the default test key or in a sandbox/offline environment, the system includes a friendly test simulation confirmation so you can test the entire checkout and order confirmation flow seamlessly!
 
 ---
 
-## 🧪 Test Locally
+## 🧪 Open Locally
 
-Open `index.html` in your web browser (Chrome, Edge, Firefox, Brave, etc.).
-Or use any local web server:
+Simply double-click `index.html` or `admin.html`, or run any local server:
 ```bash
-# If you have python installed
 python -m http.server 8000
 ```
-Then visit `http://localhost:8000`.
-
----
-
-## 🌐 Deploy to Netlify
-
-1. Sign in to [Netlify](https://www.netlify.com/).
-2. Choose **Add new site** → **Deploy manually**.
-3. Drag and drop the `Nicks-Computers` folder.
-4. Your site will be live instantly with SSL HTTPS enabled!
+Then visit `http://localhost:8000` (Storefront) or `http://localhost:8000/admin.html` (Admin Dashboard).

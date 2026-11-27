@@ -1,149 +1,263 @@
 /* ==============================================================
-   NICKS COMPUTERS - MAIN CLIENT SCRIPT
-   Features:
-   - Dynamic Product Catalogue & Instant Search / Filter
-   - Authentication System (Local Signup, Signin, Session, Demo Login)
-   - Shopping Cart with Drawer & Quantity Management
-   - Razorpay Payment Gateway Integration with Order Confirmation
-   - Order History ("My Orders") with Receipt & WhatsApp Sync
-   - Direct WhatsApp Enquiry Integration
+   NICKS COMPUTERS - CLIENT SCRIPT
+   Specializing in Custom PC Builds & All PC Components
+   Direct WhatsApp & Email Enquiry System
    ============================================================== */
 
 /* ==============================================================
-   CONFIGURATIONS (Yahan apna WhatsApp & Razorpay Key set karein)
+   STORE CONTACT CONFIGURATION
    ============================================================== */
-// WhatsApp number with country code (no + or spaces). India example: 919876543210
-const WHATSAPP_NUMBER = "919876543210"; // CHANGE THIS BEFORE PUBLISHING
-
-/*
-  Razorpay Test or Live Key ID:
-  Apna Key ID Razorpay Dashboard > Settings > API Keys se le kar yahan daalein.
-  Example test key: "rzp_test_51AbCdEfGhIjKl"
-  Agir key test placeholder hai, to bhi checkout test simulation seamlessly run hoga.
-*/
-const RAZORPAY_KEY_ID = "rzp_test_51AbCdEfGhIjKl";
+const WHATSAPP_NUMBER = "917982179684";
+const STORE_EMAIL = "singhayush5304@gmail.com";
 
 /* ==============================================================
-   PRODUCT CATALOGUE DATA WITH REAL INR PRICES
+   PC BUILDS & PC COMPONENTS CATALOGUE DATA (WITH ADMIN SYNC)
    ============================================================== */
-const products = [
+const STORAGE_KEY = "nicks_computers_products";
+
+const DEFAULT_PRODUCTS = [
+  // --- PC BUILDS ---
+  {
+    id: "ar-omega-core",
+    name: "AR Omega Core Pre-Build Gaming PC",
+    category: "PCs & Builds",
+    price: "₹199,999",
+    description: "AMD Ryzen 7 7700X Processor | B650M WiFi Motherboard | RTX 5060Ti 16GB Graphics Card | 16GB DDR5 RAM | 1TB Gen 4 SSD | 360mm ARGB Liquid Cooler | 7 Fan ARGB Cabinet | 750W Gold PSU",
+    symbol: "images/ar-omega-core.jpeg",
+    badge: "GAMING RIG"
+  },
+  {
+    id: "ar-thundercore",
+    name: "AR Thundercore Pre-Build Gaming PC",
+    category: "PCs & Builds",
+    price: "₹112,999",
+    description: "Intel i5 14400F Processor | RTX 3050 6GB Graphics | B760M DDR5 Motherboard | 16GB DDR5 RAM | 512GB SSD | Premium RGB Cabinet",
+    symbol: "images/ar-thundercore.png",
+    badge: "GAMING RIG"
+  },
+  {
+    id: "ar-valkyrie-pro",
+    name: "AR Valkyrie Pro Pre-Build PC",
+    category: "PCs & Builds",
+    price: "₹86,999",
+    description: "Intel Ultra 5 225F Processor | RTX 3050 6GB Graphics | 8GB DDR5 RAM | 512GB SSD Storage | 4 Fan High Airflow Cabinet | 550W Power Supply",
+    symbol: "images/ar-valkyrie-pro.jpeg",
+    badge: "GAMING RIG"
+  },
+  {
+    id: "ar-ultraforge",
+    name: "AR UltraForge Pre-Build Gaming PC",
+    category: "PCs & Builds",
+    price: "₹83,499",
+    description: "AMD Ryzen 5 5500 Processor | A520M-K Motherboard | RTX 3050 6GB Graphics Card | 16GB DDR4 RAM | 512GB SSD | 550W PSU | 4 Fan RGB Cabinet",
+    symbol: "images/ar-ultraforge.jpeg",
+    badge: "GAMING RIG"
+  },
+  {
+    id: "ar-turbocore",
+    name: "AR Turbocore Pre-Build Gaming PC",
+    category: "PCs & Builds",
+    price: "₹76,999",
+    description: "Intel i5 14400F Processor | RTX 3050 6GB Graphics | 16GB DDR4 RAM | 512GB SSD | RGB Gaming Cabinet with High Airflow",
+    symbol: "images/ar-turbocore.png",
+    badge: "GAMING RIG"
+  },
+  {
+    id: "ar-phoenix-pro",
+    name: "AR Phoenix Pro Pre-Build Gaming PC",
+    category: "PCs & Builds",
+    price: "₹57,999",
+    description: "AMD Ryzen 5 5600GT Processor | A520M Motherboard | 32GB DDR4 RAM (16GBx2) | 1TB NVMe SSD | Premium RGB Gaming Cabinet with PSU.",
+    symbol: "images/ar-phoenix-pro.jpeg",
+    badge: "PRE-BUILT RIG"
+  },
+  {
+    id: "assembled-intel-i5-6th-gen",
+    name: "Assembled Intel i5 6th Gen Gaming PC",
+    category: "PCs & Builds",
+    price: "₹29,999",
+    description: "Intel Core i5 6th Gen Processor | 16GB DDR4 RAM | 256GB SSD | 4GB Dedicated GPU | RGB Cooling Gaming Cabinet with PSU",
+    symbol: "images/assembled-intel-i5-6th-gen-pc-16gb-ram-256gb-ssd-4gb-gpu.png",
+    badge: "PRE-BUILT RIG"
+  },
+  {
+    id: "ar-avinova",
+    name: "AR Avinova Pre-Build Gaming PC",
+    category: "PCs & Builds",
+    price: "₹26,999",
+    description: "AMD Ryzen 3600 Processor | A520M Motherboard | 2GB GT610 Dedicated Graphics | 8GB DDR4 RAM | 256GB SSD | RGB Cabinet with PSU",
+    symbol: "images/ar-avinova.jpeg",
+    badge: "GAMING RIG"
+  },
+  {
+    id: "ar-avinex",
+    name: "AR Avinex Pre-Build Gaming PC",
+    category: "PCs & Builds",
+    price: "₹24,999",
+    description: "AMD Ryzen 3200G Processor with Vega Graphics | A520M Motherboard | 8GB DDR4 RAM | 256GB SSD | RGB Gaming Cabinet with PSU",
+    symbol: "images/ar-avinex.jpeg",
+    badge: "GAMING RIG"
+  },
+  {
+    id: "ar-basic-core-i7-3rd-gen",
+    name: "AR Basic PC (Intel Core i7 3rd Gen)",
+    category: "PCs & Builds",
+    price: "₹12,999",
+    description: "Intel Core i7 3rd Gen Processor | H61M Motherboard | 8GB DDR3 RAM | 256GB High-Speed SSD | RGB Cabinet with PSU",
+    symbol: "images/ar-basic-core-i7-3rd-gen.jpeg",
+    badge: "WORKSTATION"
+  },
+  {
+    id: "ar-basic-core-i5-3rd-gen",
+    name: "AR Basic PC (Intel Core i5 3rd Gen)",
+    category: "PCs & Builds",
+    price: "₹10,999",
+    description: "Intel Core i5 3rd Gen Processor | H61M Motherboard | 8GB DDR3 RAM | 256GB High-Speed SSD | RGB Cabinet with PSU",
+    symbol: "images/ar-basic-core-i5-3rd-gen.jpeg",
+    badge: "BUDGET PC"
+  },
   {
     id: "gaming-pc",
-    name: "Gaming Desktop PC (RTX 4060, i5 13th Gen)",
-    category: "Desktops",
-    price: 64999,
-    description: "High FPS performance, liquid cooled with 16GB RGB RAM & 1TB NVMe SSD.",
+    name: "Custom Gaming Desktop PC",
+    category: "PCs & Builds",
+    price: "Ask for quote",
+    description: "Custom-configured gaming rig with Intel Core / AMD Ryzen & RTX 40-Series GPU for max FPS, ultra settings and smooth esports.",
     symbol: "🖥️",
-    badge: "POPULAR"
+    badge: "GAMING RIG"
   },
   {
-    id: "creator-pc",
-    name: "Creator Workstation (i7 / 32GB RAM)",
-    category: "Desktops",
-    price: 89999,
-    description: "Designed for video editing, 3D rendering, Blender and Adobe Creative Cloud.",
+    id: "creator-workstation",
+    name: "Workstation & Creator PC",
+    category: "PCs & Builds",
+    price: "Ask for quote",
+    description: "High-core workstation engineered for 4K/8K video editing, Blender 3D rendering, Unreal Engine, Adobe Suite & CAD applications.",
     symbol: "⚙️",
-    badge: "CREATOR PICK"
+    badge: "WORKSTATION"
   },
   {
-    id: "graphics-card",
-    name: "NVIDIA GeForce RTX 4070 12GB",
-    category: "Components",
-    price: 54500,
-    description: "DLSS 3, ray tracing, 12GB GDDR6X VRAM for ultra 1440p and 4K gaming.",
-    symbol: "▧",
-    badge: "COMPONENTS"
-  },
-  {
-    id: "memory-storage",
-    name: "32GB DDR5 RAM + 1TB Gen4 NVMe SSD",
-    category: "Components",
-    price: 11999,
-    description: "Blazing fast 6000MHz RGB RAM dual channel kit & 7000MB/s NVMe storage.",
-    symbol: "▤",
-    badge: "UPGRADE"
-  },
-  {
-    id: "gaming-monitor",
-    name: "27\" 165Hz QHD 2K IPS Gaming Monitor",
-    category: "Accessories",
-    price: 21499,
-    description: "1ms response, 99% sRGB color gamut, HDR10 and G-Sync compatible.",
-    symbol: "▱",
-    badge: "DISPLAY"
-  },
-  {
-    id: "keyboard-mouse",
-    name: "RGB Mechanical Keyboard & Gaming Mouse",
-    category: "Accessories",
-    price: 4999,
-    description: "Hot-swappable mechanical switches with 16,000 DPI ergonomic sensor.",
-    symbol: "⌨",
-    badge: "ESSENTIALS"
-  },
-  {
-    id: "laptop",
-    name: "Pro Gaming & Creator Laptop 15.6\"",
-    category: "Laptops",
-    price: 78999,
-    description: "Intel Core i7, 16GB DDR5, RTX 4050 6GB, 144Hz high refresh display.",
-    symbol: "💻",
-    badge: "PORTABLE"
-  },
-  {
-    id: "custom-build",
-    name: "Custom PC Build (Token / Consultation)",
-    category: "Desktops",
-    price: 15000,
-    description: "Tailored component consultation, personalized quote, and assembly deposit.",
+    id: "custom-build-pc",
+    name: "Personalised Custom PC Build",
+    category: "PCs & Builds",
+    price: "Request a build",
+    description: "Share your budget and requirements. We verify all component compatibility, optimize thermals, and assemble your dream PC.",
     symbol: "✳",
     badge: "YOUR BUILD"
+  },
+  {
+    id: "office-desktop",
+    name: "Business & Office Desktop PC",
+    category: "PCs & Builds",
+    price: "Ask for quote",
+    description: "High-speed, power-efficient, reliable desktop tailored for programming, office multitasking, accounting, and productivity.",
+    symbol: "💻",
+    badge: "PRODUCTIVITY"
+  },
+
+  // --- PC COMPONENTS ---
+  {
+    id: "processors-cpu",
+    name: "Processors (Intel Core & AMD Ryzen)",
+    category: "Processors (CPU)",
+    price: "Ask for price",
+    description: "Latest Intel 13th & 14th Gen (i3, i5, i7, i9) and AMD Ryzen (5000, 7000 & 9000 series) desktop CPUs with official warranty.",
+    symbol: "🔲",
+    badge: "CPU"
+  },
+  {
+    id: "graphics-cards-gpu",
+    name: "Graphics Cards (NVIDIA RTX & AMD)",
+    category: "Graphics Cards (GPU)",
+    price: "Ask for price",
+    description: "NVIDIA GeForce RTX 4060, 4070, 4080, 4090 and AMD Radeon RX GPUs with Ray Tracing, DLSS 3, and ultra 1440p/4K capabilities.",
+    symbol: "▧",
+    badge: "GPU"
+  },
+  {
+    id: "motherboards",
+    name: "Gaming Motherboards (Intel & AMD)",
+    category: "Motherboards",
+    price: "Ask for price",
+    description: "High-tier ATX, Micro-ATX & Mini-ITX motherboards (B760, Z790, B650, X670) featuring PCIe 5.0, WiFi 6E/7, and premium VRMs.",
+    symbol: "🖧",
+    badge: "MOTHERBOARD"
+  },
+  {
+    id: "ram-memory",
+    name: "RAM / Memory (DDR4 & DDR5 RGB)",
+    category: "RAM & Memory",
+    price: "Ask for price",
+    description: "High-speed 16GB, 32GB & 64GB DDR4 and DDR5 gaming memory kits up to 6000MHz+ with Intel XMP & AMD EXPO profiles.",
+    symbol: "▤",
+    badge: "RAM"
+  },
+  {
+    id: "storage-ssd",
+    name: "Storage (Gen4/Gen5 NVMe SSD & HDD)",
+    category: "Storage (SSD/HDD)",
+    price: "Ask for price",
+    description: "Ultra-fast M.2 NVMe SSDs (500GB, 1TB, 2TB up to 7400MB/s speeds) and high-capacity internal surveillance/desktop hard drives.",
+    symbol: "💾",
+    badge: "STORAGE"
+  },
+  {
+    id: "power-supply-psu",
+    name: "Power Supply Units (SMPS / PSU)",
+    category: "Power Supplies (PSU)",
+    price: "Ask for price",
+    description: "550W, 650W, 750W, 850W, 1000W+ 80 PLUS Bronze & Gold certified, fully modular and semi-modular power supplies with tier-1 protection.",
+    symbol: "⚡",
+    badge: "POWER"
+  },
+  {
+    id: "cabinets-cases",
+    name: "Cabinets & Cases (Gaming Cabinets)",
+    category: "Cabinets & Cases",
+    price: "Ask for price",
+    description: "Panoramic dual-chamber tempered glass cases and high-airflow mesh front cabinets equipped with pre-installed ARGB cooling fans.",
+    symbol: "🗄️",
+    badge: "CABINET"
+  },
+  {
+    id: "cooling-solutions",
+    name: "CPU Cooling (Liquid AIO & Air Coolers)",
+    category: "Cooling Solutions",
+    price: "Ask for price",
+    description: "240mm & 360mm ARGB AIO liquid coolers and high-performance twin-tower air coolers for silent, sub-zero CPU temperatures.",
+    symbol: "❄️",
+    badge: "COOLING"
   }
 ];
 
-const categories = ["All", ...new Set(products.map(p => p.category))];
+function loadCatalogue() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        // Merge any new default products that are not yet in user's saved list
+        const existingIds = new Set(parsed.map(p => p.id));
+        const newDefaults = DEFAULT_PRODUCTS.filter(dp => !existingIds.has(dp.id));
+        if (newDefaults.length > 0) {
+          const merged = [...newDefaults, ...parsed];
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        }
+        return parsed;
+      }
+    }
+  } catch (err) {
+    console.warn("Could not read catalogue from localStorage:", err);
+  }
+  // Initialize default catalogue in localStorage if not set
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PRODUCTS));
+  } catch (e) {}
+  return [...DEFAULT_PRODUCTS];
+}
+
+let products = loadCatalogue();
+let categories = ["All", ...new Set(products.map(p => p.category))];
 let activeCategory = "All";
-
-/* ==============================================================
-   STATE MANAGEMENT (Cart, Auth, Orders)
-   ============================================================== */
-let cart = loadFromStorage("nicks_cart", []);
-let currentUser = loadFromStorage("nicks_current_user", null);
-let usersDatabase = loadFromStorage("nicks_users", [
-  {
-    name: "Demo Customer",
-    email: "demo@nicks.com",
-    phone: "9876543210",
-    password: "password123"
-  }
-]);
-let orderHistory = loadFromStorage("nicks_orders", []);
-
-function loadFromStorage(key, defaultValue) {
-  try {
-    const item = localStorage.getItem(key);
-    return item ? JSON.parse(item) : defaultValue;
-  } catch (err) {
-    console.warn(`Error loading ${key} from storage:`, err);
-    return defaultValue;
-  }
-}
-
-function saveToStorage(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (err) {
-    console.warn(`Error saving ${key} to storage:`, err);
-  }
-}
-
-function formatINR(num) {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0
-  }).format(num);
-}
 
 /* ==============================================================
    DOM ELEMENTS
@@ -153,92 +267,19 @@ const searchInput = document.getElementById("searchInput");
 const categoryFilters = document.getElementById("categoryFilters");
 const emptyState = document.getElementById("emptyState");
 
-// Cart Elements
-const cartToggleBtn = document.getElementById("cartToggleBtn");
-const closeCartBtn = document.getElementById("closeCartBtn");
-const cartOverlay = document.getElementById("cartOverlay");
-const cartBody = document.getElementById("cartBody");
-const cartBadge = document.getElementById("cartBadge");
-const cartHeaderCount = document.getElementById("cartHeaderCount");
-const cartCheckoutSection = document.getElementById("cartCheckoutSection");
-const cartSubtotal = document.getElementById("cartSubtotal");
-const cartTotal = document.getElementById("cartTotal");
-const btnRazorpayCheckout = document.getElementById("btnRazorpayCheckout");
-
-// Checkout inputs
-const checkoutName = document.getElementById("checkoutName");
-const checkoutEmail = document.getElementById("checkoutEmail");
-const checkoutPhone = document.getElementById("checkoutPhone");
-const checkoutAddress = document.getElementById("checkoutAddress");
-
-// Auth Elements
-const authWrapper = document.getElementById("authWrapper");
-const openAuthBtn = document.getElementById("openAuthBtn");
-const authBtnText = document.getElementById("authBtnText");
-const userMenu = document.getElementById("userMenu");
-const userAvatar = document.getElementById("userAvatar");
-const userNameDisplay = document.getElementById("userNameDisplay");
-const userEmailDisplay = document.getElementById("userEmailDisplay");
-const btnMyOrders = document.getElementById("btnMyOrders");
-const btnLogout = document.getElementById("btnLogout");
-const navOrdersLink = document.getElementById("navOrdersLink");
-
-// Auth Modal
-const authModalOverlay = document.getElementById("authModalOverlay");
-const closeAuthModalBtn = document.getElementById("closeAuthModalBtn");
-const tabLogin = document.getElementById("tabLogin");
-const tabRegister = document.getElementById("tabRegister");
-const loginForm = document.getElementById("loginForm");
-const registerForm = document.getElementById("registerForm");
-const loginEmail = document.getElementById("loginEmail");
-const loginPassword = document.getElementById("loginPassword");
-const regName = document.getElementById("regName");
-const regEmail = document.getElementById("regEmail");
-const regPhone = document.getElementById("regPhone");
-const regPassword = document.getElementById("regPassword");
-const btnQuickDemoLogin = document.getElementById("btnQuickDemoLogin");
-
-// Orders Modal
-const ordersModalOverlay = document.getElementById("ordersModalOverlay");
-const closeOrdersModalBtn = document.getElementById("closeOrdersModalBtn");
-const ordersListContainer = document.getElementById("ordersListContainer");
-
-// Order Success Modal
-const orderSuccessModalOverlay = document.getElementById("orderSuccessModalOverlay");
-const successReceiptDetails = document.getElementById("successReceiptDetails");
-const btnSuccessWhatsApp = document.getElementById("btnSuccessWhatsApp");
-const btnContinueShopping = document.getElementById("btnContinueShopping");
-
-// Toast
-const toastContainer = document.getElementById("toastContainer");
-
-/* ==============================================================
-   TOAST NOTIFICATION HELPER
-   ============================================================== */
-function showToast(message, type = "info") {
-  const toast = document.createElement("div");
-  toast.className = `toast ${type}`;
-  const icon = type === "success" ? "✓" : type === "error" ? "⚠" : "✦";
-  toast.innerHTML = `<span style="font-weight:bold;color:${type === "success" ? "#25d366" : type === "error" ? "#ff5252" : "#b88aff"}">${icon}</span> <span>${message}</span>`;
-  toastContainer.appendChild(toast);
-  setTimeout(() => {
-    toast.remove();
-  }, 3600);
-}
-
 /* ==============================================================
    WHATSAPP URL BUILDER
    ============================================================== */
 function whatsappUrl(message) {
   const digits = WHATSAPP_NUMBER.replace(/\D/g, "");
-  if (!digits || digits === "919876543210") {
-    return `https://wa.me/?text=${encodeURIComponent(message + "\n\n(Store WhatsApp Number: " + WHATSAPP_NUMBER + ")")}`;
+  if (!digits) {
+    return `https://wa.me/?text=${encodeURIComponent(message)}`;
   }
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
 /* ==============================================================
-   PRODUCT CATALOGUE RENDERING
+   RENDER CATEGORY FILTERS
    ============================================================== */
 function renderFilters() {
   categoryFilters.replaceChildren();
@@ -257,6 +298,9 @@ function renderFilters() {
   });
 }
 
+/* ==============================================================
+   RENDER PRODUCTS & PC COMPONENTS (WITH ENQUIRE BUTTON UNDER EACH)
+   ============================================================== */
 function renderProducts() {
   const query = searchInput.value.trim().toLowerCase();
   const filtered = products.filter(product => {
@@ -277,13 +321,26 @@ function renderProducts() {
     // Visual thumbnail
     const visual = document.createElement("div");
     visual.className = "product-visual";
+
     const badge = document.createElement("span");
     badge.className = "product-badge";
     badge.textContent = product.badge;
+
     const symbol = document.createElement("span");
     symbol.className = "product-symbol";
     symbol.setAttribute("aria-hidden", "true");
-    symbol.textContent = product.symbol;
+    if (product.symbol && (product.symbol.startsWith("http://") || product.symbol.startsWith("https://") || product.symbol.startsWith("data:") || product.symbol.startsWith("images/") || /\.(jpeg|jpg|png|webp|svg|gif)$/i.test(product.symbol))) {
+      const img = document.createElement("img");
+      img.src = product.symbol;
+      img.alt = product.name;
+      img.style.maxHeight = "95px";
+      img.style.maxWidth = "95px";
+      img.style.objectFit = "contain";
+      symbol.appendChild(img);
+    } else {
+      symbol.textContent = product.symbol || "🖥️";
+    }
+
     visual.append(badge, symbol);
 
     // Product information
@@ -300,52 +357,30 @@ function renderProducts() {
     const description = document.createElement("p");
     description.textContent = product.description;
 
+    // Bottom container with Price & Direct Enquire Button
     const bottom = document.createElement("div");
     bottom.className = "product-bottom";
 
     const price = document.createElement("span");
     price.className = "product-price";
-    price.textContent = formatINR(product.price);
+    price.textContent = product.price;
 
-    bottom.append(price);
+    // Pre-filled WhatsApp enquiry message with live price info
+    const priceText = (product.price && product.price !== "Ask for quote" && product.price !== "Ask for price")
+      ? ` (Price: ${product.price})`
+      : "";
+    const enquiryMsg = `Hi Nicks Computers! I'm interested in: ${product.name} [${product.category}]${priceText}. Please share current availability and specifications.`;
 
-    // Action buttons: Buy Now, Add to Cart, WhatsApp Enquiry
-    const actionsBar = document.createElement("div");
-    actionsBar.className = "product-actions-bar";
+    const enquiryBtn = document.createElement("a");
+    enquiryBtn.className = "enquire-button";
+    enquiryBtn.href = whatsappUrl(enquiryMsg);
+    enquiryBtn.target = "_blank";
+    enquiryBtn.rel = "noopener noreferrer";
+    enquiryBtn.innerHTML = `✆ Enquire ↗`;
+    enquiryBtn.setAttribute("aria-label", `Enquire about ${product.name} on WhatsApp`);
 
-    const primaryBtns = document.createElement("div");
-    primaryBtns.className = "product-primary-btns";
-
-    const buyNowBtn = document.createElement("button");
-    buyNowBtn.type = "button";
-    buyNowBtn.className = "btn-buy-now";
-    buyNowBtn.innerHTML = `⚡ Buy Now`;
-    buyNowBtn.addEventListener("click", () => {
-      quickBuy(product.id);
-    });
-
-    const addCartBtn = document.createElement("button");
-    addCartBtn.type = "button";
-    addCartBtn.className = "btn-add-cart";
-    addCartBtn.innerHTML = `+ 🛒`;
-    addCartBtn.title = "Add to cart";
-    addCartBtn.setAttribute("aria-label", `Add ${product.name} to cart`);
-    addCartBtn.addEventListener("click", () => {
-      addToCart(product.id);
-    });
-
-    primaryBtns.append(buyNowBtn, addCartBtn);
-
-    const waLink = document.createElement("a");
-    waLink.className = "btn-wa-enquire";
-    waLink.href = whatsappUrl(`Hi Nicks Computers! I'm enquiring about ${product.name} (Price: ${formatINR(product.price)}). Can you share current stock details?`);
-    waLink.target = "_blank";
-    waLink.rel = "noopener noreferrer";
-    waLink.innerHTML = `✆ Enquire on WhatsApp ↗`;
-
-    actionsBar.append(primaryBtns, waLink);
-
-    info.append(category, title, description, bottom, actionsBar);
+    bottom.append(price, enquiryBtn);
+    info.append(category, title, description, bottom);
     card.append(visual, info);
     productGrid.appendChild(card);
   });
@@ -354,648 +389,72 @@ function renderProducts() {
 searchInput.addEventListener("input", renderProducts);
 
 /* ==============================================================
-   SHOPPING CART LOGIC
-   ============================================================== */
-function updateCartBadge() {
-  const totalCount = cart.reduce((sum, item) => sum + item.qty, 0);
-  cartBadge.textContent = totalCount;
-  cartHeaderCount.textContent = `${totalCount} item(s)`;
-  cartBadge.classList.remove("pop");
-  void cartBadge.offsetWidth; // re-trigger animation
-  cartBadge.classList.add("pop");
-}
-
-function addToCart(productId, qty = 1, silent = false) {
-  const product = products.find(p => p.id === productId);
-  if (!product) return;
-
-  const existingIndex = cart.findIndex(item => item.id === productId);
-  if (existingIndex > -1) {
-    cart[existingIndex].qty += qty;
-  } else {
-    cart.push({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      symbol: product.symbol,
-      qty: qty
-    });
-  }
-
-  saveToStorage("nicks_cart", cart);
-  updateCartBadge();
-  renderCart();
-
-  if (!silent) {
-    showToast(`Added "${product.name}" to cart!`, "success");
-  }
-}
-
-function quickBuy(productId) {
-  addToCart(productId, 1, true);
-  openCartDrawer();
-}
-
-function updateCartQty(productId, delta) {
-  const index = cart.findIndex(item => item.id === productId);
-  if (index === -1) return;
-
-  cart[index].qty += delta;
-  if (cart[index].qty <= 0) {
-    cart.splice(index, 1);
-  }
-  saveToStorage("nicks_cart", cart);
-  updateCartBadge();
-  renderCart();
-}
-
-function removeFromCart(productId) {
-  cart = cart.filter(item => item.id !== productId);
-  saveToStorage("nicks_cart", cart);
-  updateCartBadge();
-  renderCart();
-  showToast("Item removed from cart.", "info");
-}
-
-function clearCart() {
-  cart = [];
-  saveToStorage("nicks_cart", cart);
-  updateCartBadge();
-  renderCart();
-}
-
-function getCartSubtotal() {
-  return cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-}
-
-function renderCart() {
-  cartBody.replaceChildren();
-  const subtotal = getCartSubtotal();
-  cartSubtotal.textContent = formatINR(subtotal);
-  cartTotal.textContent = formatINR(subtotal);
-
-  if (cart.length === 0) {
-    cartBody.innerHTML = `
-      <div class="cart-empty-message">
-        <div class="cart-empty-icon">🛒</div>
-        <p style="font-weight:600;margin-bottom:6px;">Your cart is empty</p>
-        <small style="color:var(--muted)">Explore our catalogue and pick your favorite components.</small>
-      </div>
-    `;
-    cartCheckoutSection.hidden = true;
-    btnRazorpayCheckout.disabled = true;
-    btnRazorpayCheckout.style.opacity = "0.5";
-    btnRazorpayCheckout.style.cursor = "not-allowed";
-    return;
-  }
-
-  cartCheckoutSection.hidden = false;
-  btnRazorpayCheckout.disabled = false;
-  btnRazorpayCheckout.style.opacity = "1";
-  btnRazorpayCheckout.style.cursor = "pointer";
-
-  // Pre-fill user data if logged in
-  if (currentUser) {
-    if (!checkoutName.value) checkoutName.value = currentUser.name || "";
-    if (!checkoutEmail.value) checkoutEmail.value = currentUser.email || "";
-    if (!checkoutPhone.value) checkoutPhone.value = currentUser.phone || "";
-  }
-
-  cart.forEach(item => {
-    const card = document.createElement("div");
-    card.className = "cart-item-card";
-
-    const visual = document.createElement("div");
-    visual.className = "cart-item-visual";
-    visual.textContent = item.symbol;
-
-    const info = document.createElement("div");
-    info.className = "cart-item-info";
-    info.innerHTML = `
-      <h4>${item.name}</h4>
-      <div class="cart-item-price">${formatINR(item.price)}</div>
-    `;
-
-    const ctrls = document.createElement("div");
-    ctrls.className = "cart-item-ctrls";
-
-    const stepper = document.createElement("div");
-    stepper.className = "qty-stepper";
-
-    const minusBtn = document.createElement("button");
-    minusBtn.type = "button";
-    minusBtn.className = "qty-btn";
-    minusBtn.textContent = "−";
-    minusBtn.setAttribute("aria-label", `Decrease quantity of ${item.name}`);
-    minusBtn.addEventListener("click", () => updateCartQty(item.id, -1));
-
-    const qtyVal = document.createElement("span");
-    qtyVal.className = "qty-value";
-    qtyVal.textContent = item.qty;
-
-    const plusBtn = document.createElement("button");
-    plusBtn.type = "button";
-    plusBtn.className = "qty-btn";
-    plusBtn.textContent = "+";
-    plusBtn.setAttribute("aria-label", `Increase quantity of ${item.name}`);
-    plusBtn.addEventListener("click", () => updateCartQty(item.id, 1));
-
-    stepper.append(minusBtn, qtyVal, plusBtn);
-
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "btn-remove-item";
-    removeBtn.textContent = "Remove";
-    removeBtn.setAttribute("aria-label", `Remove ${item.name} from cart`);
-    removeBtn.addEventListener("click", () => removeFromCart(item.id));
-
-    ctrls.append(stepper, removeBtn);
-    card.append(visual, info, ctrls);
-    cartBody.appendChild(card);
-  });
-}
-
-function openCartDrawer() {
-  renderCart();
-  cartOverlay.hidden = false;
-  document.body.style.overflow = "hidden";
-}
-
-function closeCartDrawer() {
-  cartOverlay.hidden = true;
-  document.body.style.overflow = "";
-}
-
-cartToggleBtn.addEventListener("click", openCartDrawer);
-closeCartBtn.addEventListener("click", closeCartDrawer);
-cartOverlay.addEventListener("click", (e) => {
-  if (e.target === cartOverlay) closeCartDrawer();
-});
-
-/* ==============================================================
-   AUTHENTICATION LOGIC (Login, Register, Logout, Profile)
-   ============================================================== */
-function updateAuthUI() {
-  if (currentUser) {
-    authBtnText.textContent = currentUser.name.split(" ")[0];
-    userNameDisplay.textContent = currentUser.name;
-    userEmailDisplay.textContent = currentUser.email;
-    userAvatar.textContent = currentUser.name.charAt(0).toUpperCase();
-    navOrdersLink.hidden = false;
-  } else {
-    authBtnText.textContent = "Login";
-    navOrdersLink.hidden = true;
-    userMenu.hidden = true;
-  }
-}
-
-function openAuthModal(defaultTab = "login") {
-  authModalOverlay.hidden = false;
-  document.body.style.overflow = "hidden";
-  userMenu.hidden = true;
-  if (defaultTab === "register") {
-    tabRegister.click();
-  } else {
-    tabLogin.click();
-  }
-}
-
-function closeAuthModal() {
-  authModalOverlay.hidden = true;
-  document.body.style.overflow = "";
-}
-
-openAuthBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  if (currentUser) {
-    userMenu.hidden = !userMenu.hidden;
-  } else {
-    openAuthModal("login");
-  }
-});
-
-document.addEventListener("click", (e) => {
-  if (!authWrapper.contains(e.target)) {
-    userMenu.hidden = true;
-  }
-});
-
-closeAuthModalBtn.addEventListener("click", closeAuthModal);
-authModalOverlay.addEventListener("click", (e) => {
-  if (e.target === authModalOverlay) closeAuthModal();
-});
-
-// Auth Tabs
-tabLogin.addEventListener("click", () => {
-  tabLogin.classList.add("active");
-  tabRegister.classList.remove("active");
-  loginForm.hidden = false;
-  registerForm.hidden = true;
-});
-
-tabRegister.addEventListener("click", () => {
-  tabRegister.classList.add("active");
-  tabLogin.classList.remove("active");
-  loginForm.hidden = true;
-  registerForm.hidden = false;
-});
-
-// Password visibility toggles
-document.querySelectorAll(".pwd-toggle").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const input = document.getElementById(btn.dataset.target);
-    if (!input) return;
-    const isPassword = input.type === "password";
-    input.type = isPassword ? "text" : "password";
-    btn.textContent = isPassword ? "🔒" : "👁";
-  });
-});
-
-// Login Form Submit
-loginForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const email = loginEmail.value.trim().toLowerCase();
-  const password = loginPassword.value;
-
-  const user = usersDatabase.find(u => u.email.toLowerCase() === email && u.password === password);
-  if (!user) {
-    showToast("Invalid email or password. Please try again.", "error");
-    return;
-  }
-
-  currentUser = { name: user.name, email: user.email, phone: user.phone };
-  saveToStorage("nicks_current_user", currentUser);
-  updateAuthUI();
-  closeAuthModal();
-  showToast(`Welcome back, ${currentUser.name}!`, "success");
-  renderCart(); // refresh prefill
-});
-
-// Register Form Submit
-registerForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const name = regName.value.trim();
-  const email = regEmail.value.trim().toLowerCase();
-  const phone = regPhone.value.trim();
-  const password = regPassword.value;
-
-  if (usersDatabase.some(u => u.email.toLowerCase() === email)) {
-    showToast("An account with this email already exists.", "error");
-    return;
-  }
-
-  const newUser = { name, email, phone, password };
-  usersDatabase.push(newUser);
-  saveToStorage("nicks_users", usersDatabase);
-
-  currentUser = { name: newUser.name, email: newUser.email, phone: newUser.phone };
-  saveToStorage("nicks_current_user", currentUser);
-
-  updateAuthUI();
-  closeAuthModal();
-  showToast(`Account created! Welcome, ${name}!`, "success");
-  registerForm.reset();
-  renderCart();
-});
-
-// 1-Click Quick Demo Login
-btnQuickDemoLogin.addEventListener("click", () => {
-  currentUser = {
-    name: "Alex Gamer",
-    email: "alex@gamer.com",
-    phone: "9876543210"
-  };
-  saveToStorage("nicks_current_user", currentUser);
-  updateAuthUI();
-  closeAuthModal();
-  showToast("Logged in with Demo Account!", "success");
-  renderCart();
-});
-
-// Logout
-btnLogout.addEventListener("click", () => {
-  currentUser = null;
-  localStorage.removeItem("nicks_current_user");
-  updateAuthUI();
-  showToast("Logged out successfully.", "info");
-});
-
-/* ==============================================================
-   MY ORDERS & INVOICES
-   ============================================================== */
-function openOrdersModal() {
-  userMenu.hidden = true;
-  ordersModalOverlay.hidden = false;
-  document.body.style.overflow = "hidden";
-  renderOrdersModal();
-}
-
-function closeOrdersModal() {
-  ordersModalOverlay.hidden = true;
-  document.body.style.overflow = "";
-}
-
-btnMyOrders.addEventListener("click", openOrdersModal);
-navOrdersLink.addEventListener("click", openOrdersModal);
-closeOrdersModalBtn.addEventListener("click", closeOrdersModal);
-ordersModalOverlay.addEventListener("click", (e) => {
-  if (e.target === ordersModalOverlay) closeOrdersModal();
-});
-
-function renderOrdersModal() {
-  ordersListContainer.replaceChildren();
-
-  // Filter orders for current user or show all device orders
-  const userOrders = currentUser
-    ? orderHistory.filter(o => o.customerEmail === currentUser.email || !o.customerEmail)
-    : orderHistory;
-
-  if (userOrders.length === 0) {
-    ordersListContainer.innerHTML = `
-      <div style="text-align:center;padding:40px 10px;color:var(--muted);">
-        <div style="font-size:36px;margin-bottom:10px;">📦</div>
-        <p style="font-weight:600;margin-bottom:6px;">No orders found</p>
-        <small>You haven't placed any orders yet. Choose your setup and checkout with Razorpay!</small>
-      </div>
-    `;
-    return;
-  }
-
-  userOrders.slice().reverse().forEach(order => {
-    const card = document.createElement("div");
-    card.className = "order-card";
-
-    const top = document.createElement("div");
-    top.className = "order-top";
-    top.innerHTML = `
-      <div>
-        <div class="order-id-badge">${order.orderId}</div>
-        <div class="order-date">${new Date(order.date).toLocaleDateString("en-IN", { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>
-      </div>
-      <span class="order-status">PAID ✓</span>
-    `;
-
-    const snippet = document.createElement("div");
-    snippet.className = "order-items-snippet";
-    snippet.innerHTML = `
-      <div style="font-size:10px;color:#a39eb4;margin-bottom:3px;">
-        Payment ID: <code>${order.paymentId}</code>
-      </div>
-      ${order.items.map(it => `<div>• ${it.name} <b>× ${it.qty}</b> (${formatINR(it.price * it.qty)})</div>`).join("")}
-      <div style="font-size:10px;color:#8f8a9e;margin-top:4px;">📍 Ship to: ${order.customerAddress || "Standard Delivery"}</div>
-    `;
-
-    const footer = document.createElement("div");
-    footer.className = "order-footer";
-    const waMsg = `Hi Nicks Computers! Here are my order details:\nOrder ID: ${order.orderId}\nPayment ID: ${order.paymentId}\nTotal Paid: ${formatINR(order.totalAmount)}\nPlease confirm delivery dispatch!`;
-    footer.innerHTML = `
-      <div class="order-total-paid">Total: ${formatINR(order.totalAmount)}</div>
-      <a class="order-wa-btn" href="${whatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer">
-        Track on WhatsApp ↗
-      </a>
-    `;
-
-    card.append(top, snippet, footer);
-    ordersListContainer.appendChild(card);
-  });
-}
-
-/* ==============================================================
-   RAZORPAY PAYMENT GATEWAY INTEGRATION
-   ============================================================== */
-btnRazorpayCheckout.addEventListener("click", () => {
-  if (cart.length === 0) {
-    showToast("Your cart is empty!", "error");
-    return;
-  }
-
-  // Validate Contact and Address fields
-  const name = checkoutName.value.trim();
-  const email = checkoutEmail.value.trim();
-  const phone = checkoutPhone.value.trim();
-  const address = checkoutAddress.value.trim();
-
-  if (!name || !email || !phone || !address) {
-    showToast("Please fill in your Name, Email, Phone, and Delivery Address.", "error");
-    if (!name) checkoutName.focus();
-    else if (!email) checkoutEmail.focus();
-    else if (!phone) checkoutPhone.focus();
-    else checkoutAddress.focus();
-    return;
-  }
-
-  if (phone.replace(/\D/g, "").length < 10) {
-    showToast("Please enter a valid 10-digit mobile number.", "error");
-    checkoutPhone.focus();
-    return;
-  }
-
-  const customerData = { name, email, phone, address };
-  const totalAmount = getCartSubtotal();
-  const orderId = "NICKS-" + Math.floor(100000 + Math.random() * 900000);
-
-  initiateRazorpayPayment({
-    orderId,
-    totalAmount,
-    items: [...cart],
-    customer: customerData
-  });
-});
-
-function initiateRazorpayPayment({ orderId, totalAmount, items, customer }) {
-  // Check if Razorpay JS SDK loaded
-  if (typeof window.Razorpay === "undefined") {
-    console.warn("Razorpay SDK not loaded directly from CDN. Running fallback checkout simulation.");
-    simulatePaymentConfirmation({ orderId, totalAmount, items, customer, paymentId: "pay_sim_" + Date.now() });
-    return;
-  }
-
-  const options = {
-    key: RAZORPAY_KEY_ID,
-    amount: Math.round(totalAmount * 100), // amount in paise
-    currency: "INR",
-    name: "Nicks Computers",
-    description: `Order ${orderId} (${items.length} items)`,
-    image: "https://cdn-icons-png.flaticon.com/512/3067/3067260.png",
-    prefill: {
-      name: customer.name,
-      email: customer.email,
-      contact: customer.phone
-    },
-    notes: {
-      order_id: orderId,
-      shipping_address: customer.address
-    },
-    theme: {
-      color: "#9b5cff"
-    },
-    handler: function (response) {
-      // Payment successful callback from Razorpay
-      finalizeSuccessfulPayment({
-        orderId,
-        paymentId: response.razorpay_payment_id || ("pay_" + Math.random().toString(36).substring(2, 12)),
-        totalAmount,
-        items,
-        customer
-      });
-    },
-    modal: {
-      ondismiss: function () {
-        showToast("Payment window closed.", "info");
-      }
-    }
-  };
-
-  try {
-    const rzp = new window.Razorpay(options);
-    rzp.on("payment.failed", function (response) {
-      console.error("Payment failed:", response.error);
-      showToast(`Payment failed: ${response.error.description || "Transaction declined"}`, "error");
-    });
-    rzp.open();
-  } catch (err) {
-    console.warn("Error opening Razorpay modal (likely dummy test key):", err);
-    // Graceful fallback for test environments
-    simulatePaymentConfirmation({ orderId, totalAmount, items, customer, paymentId: "pay_test_" + Math.random().toString(36).substring(2, 10) });
-  }
-}
-
-// Fallback test checkout handler for instant test validation
-function simulatePaymentConfirmation(orderData) {
-  const proceed = confirm(
-    `[Razorpay Checkout Mode]\n\nPay ${formatINR(orderData.totalAmount)} to Nicks Computers?\n\nClick OK to simulate successful Razorpay Payment & generate order confirmation.`
-  );
-  if (proceed) {
-    finalizeSuccessfulPayment(orderData);
-  }
-}
-
-function finalizeSuccessfulPayment({ orderId, paymentId, totalAmount, items, customer }) {
-  const newOrder = {
-    orderId,
-    paymentId,
-    totalAmount,
-    items,
-    customerName: customer.name,
-    customerEmail: customer.email,
-    customerPhone: customer.phone,
-    customerAddress: customer.address,
-    date: new Date().toISOString(),
-    status: "PAID"
-  };
-
-  orderHistory.push(newOrder);
-  saveToStorage("nicks_orders", orderHistory);
-
-  // Clear Cart & Close Drawer
-  clearCart();
-  closeCartDrawer();
-
-  // Show Order Confirmation Receipt Modal
-  renderOrderSuccessModal(newOrder);
-  showToast("Payment successful! Order confirmed.", "success");
-}
-
-function renderOrderSuccessModal(order) {
-  successReceiptDetails.innerHTML = `
-    <div class="receipt-row">
-      <span>Order ID:</span>
-      <strong>${order.orderId}</strong>
-    </div>
-    <div class="receipt-row">
-      <span>Razorpay Payment ID:</span>
-      <strong style="color:#b88aff;">${order.paymentId}</strong>
-    </div>
-    <div class="receipt-row">
-      <span>Customer Name:</span>
-      <strong>${order.customerName}</strong>
-    </div>
-    <div class="receipt-row">
-      <span>Contact / Phone:</span>
-      <strong>${order.customerPhone}</strong>
-    </div>
-    <div class="receipt-row">
-      <span>Delivery Address:</span>
-      <strong>${order.customerAddress}</strong>
-    </div>
-    <div class="receipt-row highlight">
-      <span>Total Paid:</span>
-      <span style="color:#25d366;font-size:16px;">${formatINR(order.totalAmount)}</span>
-    </div>
-  `;
-
-  const waSummary = `🎉 Hello Nicks Computers! I have completed payment for my order.\n\n` +
-    `📦 Order ID: ${order.orderId}\n` +
-    `💳 Razorpay Payment ID: ${order.paymentId}\n` +
-    `💰 Amount Paid: ${formatINR(order.totalAmount)}\n` +
-    `👤 Customer: ${order.customerName} (${order.customerPhone})\n` +
-    `📍 Address: ${order.customerAddress}\n\n` +
-    `Items:\n` +
-    order.items.map(it => `• ${it.name} (Qty: ${it.qty})`).join("\n") +
-    `\n\nPlease confirm order receipt & dispatch updates!`;
-
-  btnSuccessWhatsApp.href = whatsappUrl(waSummary);
-
-  orderSuccessModalOverlay.hidden = false;
-  document.body.style.overflow = "hidden";
-}
-
-btnContinueShopping.addEventListener("click", () => {
-  orderSuccessModalOverlay.hidden = true;
-  document.body.style.overflow = "";
-});
-
-orderSuccessModalOverlay.addEventListener("click", (e) => {
-  if (e.target === orderSuccessModalOverlay) {
-    orderSuccessModalOverlay.hidden = true;
-    document.body.style.overflow = "";
-  }
-});
-
-/* ==============================================================
    GENERAL SITE & NAVIGATION SETUP
    ============================================================== */
-const generalMessage = "Hi Nicks Computers! I'd like to enquire about your computer products. Please help me with current prices and availability.";
+const generalMessage = "Hi Nicks Computers! I'd like to enquire about your PC builds and computer components. Please help me with current prices and options.";
+
 const contactWhatsAppBtn = document.getElementById("contactWhatsApp");
 const floatingWhatsAppBtn = document.getElementById("floatingWhatsApp");
+const contactEmailBtn = document.getElementById("contactEmail");
 
 if (contactWhatsAppBtn) contactWhatsAppBtn.href = whatsappUrl(generalMessage);
 if (floatingWhatsAppBtn) floatingWhatsAppBtn.href = whatsappUrl(generalMessage);
 
+if (contactEmailBtn) {
+  contactEmailBtn.href = `mailto:${STORE_EMAIL}?subject=${encodeURIComponent("Enquiry - Nicks Computers")}&body=${encodeURIComponent(generalMessage)}`;
+}
+
 const yearEl = document.getElementById("year");
 if (yearEl) yearEl.textContent = new Date().getFullYear();
 
+// Mobile Navigation Toggle
 const menuToggle = document.getElementById("menuToggle");
 const mainNav = document.getElementById("mainNav");
 
-menuToggle.addEventListener("click", () => {
-  const isOpen = mainNav.classList.toggle("open");
-  menuToggle.setAttribute("aria-expanded", String(isOpen));
-  menuToggle.setAttribute("aria-label", isOpen ? "Close menu" : "Open menu");
+if (menuToggle && mainNav) {
+  menuToggle.addEventListener("click", () => {
+    const isOpen = mainNav.classList.toggle("open");
+    menuToggle.setAttribute("aria-expanded", String(isOpen));
+    menuToggle.setAttribute("aria-label", isOpen ? "Close menu" : "Open menu");
+  });
+
+  mainNav.querySelectorAll("a").forEach(link => {
+    link.addEventListener("click", () => {
+      mainNav.classList.remove("open");
+      menuToggle.setAttribute("aria-expanded", "false");
+    });
+  });
+}
+
+/* ==============================================================
+   LIVE STOREFRONT SYNC WITH ADMIN PANEL
+   ============================================================== */
+function refreshStore() {
+  products = loadCatalogue();
+  categories = ["All", ...new Set(products.map(p => p.category))];
+  if (!categories.includes(activeCategory)) {
+    activeCategory = "All";
+  }
+  renderFilters();
+  renderProducts();
+}
+
+// Automatically sync when changes happen in Admin Panel (even in another tab)
+window.addEventListener("storage", (e) => {
+  if (e.key === STORAGE_KEY) {
+    refreshStore();
+  }
 });
 
-mainNav.querySelectorAll("a").forEach(link => link.addEventListener("click", () => {
-  mainNav.classList.remove("open");
-  menuToggle.setAttribute("aria-expanded", "false");
-}));
-
-// Close modals on Escape key
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    if (!cartOverlay.hidden) closeCartDrawer();
-    if (!authModalOverlay.hidden) closeAuthModal();
-    if (!ordersModalOverlay.hidden) closeOrdersModal();
-    if (!orderSuccessModalOverlay.hidden) {
-      orderSuccessModalOverlay.hidden = true;
-      document.body.style.overflow = "";
-    }
+// Admin Shortcut: Press Alt + A (or Ctrl + Shift + A) to quickly open the Admin Dashboard
+window.addEventListener("keydown", (e) => {
+  if ((e.altKey && e.key.toLowerCase() === "a") || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "a")) {
+    window.location.href = "admin.html";
   }
 });
 
 /* ==============================================================
-   INITIALIZE APP
+   INITIALIZE
    ============================================================== */
 renderFilters();
 renderProducts();
-updateAuthUI();
-updateCartBadge();
