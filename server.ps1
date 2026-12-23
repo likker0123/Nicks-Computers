@@ -1,4 +1,4 @@
-# Zero-Dependency High-Performance Local HTTP Server for Nicks Computers (TcpListener)
+﻿# Zero-Dependency High-Performance Local HTTP Server for Nicks Computers (TcpListener)
 param([int]$Port = 8080)
 
 $Root = $PSScriptRoot
@@ -45,14 +45,15 @@ while ($true) {
             $parts = $firstLine.Split(" ")
             
             if ($parts.Length -ge 2) {
-                $rawPath = $parts[1].Split("?")[0].TrimStart('/')
+                $rawPath = $parts[1].Split("?")[0].TrimStart('/').Replace('/', '\')
                 if ([string]::IsNullOrWhiteSpace($rawPath)) {
                     $rawPath = "index.html"
                 }
 
-                $filePath = [System.IO.Path]::Combine($Root, $rawPath)
+                $fullRoot = [System.IO.Path]::GetFullPath($Root)
+                $filePath = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($fullRoot, $rawPath))
 
-                if ([System.IO.File]::Exists($filePath)) {
+                if ($filePath.StartsWith($fullRoot) -and [System.IO.File]::Exists($filePath)) {
                     $ext = [System.IO.Path]::GetExtension($filePath).ToLower()
                     $mime = "application/octet-stream"
                     if ($mimeTypes.ContainsKey($ext)) { $mime = $mimeTypes[$ext] }

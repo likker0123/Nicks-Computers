@@ -4,14 +4,14 @@
    ============================================================== */
 
 :root {
-  --admin-bg: #09090d;
-  --admin-card: #12121a;
-  --admin-card-hover: #171722;
+  --admin-bg: #050505;
+  --admin-card: #0f0f13;
+  --admin-card-hover: #15151b;
   --admin-border: rgba(255, 255, 255, 0.08);
-  --admin-border-focus: rgba(184, 138, 255, 0.4);
-  --admin-purple: #9b5cff;
-  --admin-purple-bright: #b88aff;
-  --admin-purple-glow: rgba(155, 92, 255, 0.25);
+  --admin-border-focus: rgba(242, 13, 13, 0.55);
+  --admin-purple: #f20d0d;
+  --admin-purple-bright: #ff4747;
+  --admin-purple-glow: rgba(242, 13, 13, 0.25);
   --admin-green: #10b981;
   --admin-green-glow: rgba(16, 185, 129, 0.25);
   --admin-red: #ef4444;
@@ -23,9 +23,10 @@ body.admin-body {
   margin: 0;
   padding: 0;
   background-color: var(--admin-bg);
-  background-image: 
-    radial-gradient(circle at 15% 15%, rgba(155, 92, 255, 0.08) 0%, transparent 40%),
-    radial-gradient(circle at 85% 85%, rgba(124, 53, 236, 0.06) 0%, transparent 40%);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 40px 40px;
   color: var(--text);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   min-height: 100vh;
@@ -51,7 +52,7 @@ body.admin-body {
 .login-card {
   width: 100%;
   max-width: 440px;
-  background: linear-gradient(160deg, #161522, #0f0f16);
+  background: linear-gradient(160deg, #160c0e, #0c0c10);
   border: 1px solid var(--admin-border);
   border-radius: 20px;
   padding: 36px 32px;
@@ -67,7 +68,7 @@ body.admin-body {
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, #7c35ec, #b88aff, #7c35ec);
+  background: linear-gradient(90deg, #990000, #f20d0d, #990000);
 }
 
 .login-brand {
@@ -1247,6 +1248,129 @@ body.admin-body {
 @keyframes toastIn {
   from { opacity: 0; transform: translateY(14px) scale(0.95); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s, background 0.2s;
+  color: #fff;
+}
+
+.button:hover {
+  transform: translateY(-2px);
+}
+
+.button-primary {
+  background: linear-gradient(110deg, #f20d0d, #b80707);
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(242, 13, 13, 0.35);
+}
+
+.button-primary:hover {
+  box-shadow: 0 10px 30px rgba(242, 13, 13, 0.55);
+}
+
+.button-secondary {
+  border: 1px solid var(--admin-border);
+  background: #141418;
+  color: #e4e4e7;
+}
+
+.button-secondary:hover {
+  border-color: var(--admin-purple);
+  background: rgba(242, 13, 13, 0.12);
+}
+
+.product-card {
+  border: 1px solid var(--admin-border);
+  background: #0d0d11;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.product-visual {
+  height: 155px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: #060608;
+}
+
+.product-symbol {
+  font-size: 52px;
+}
+
+.product-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(242, 13, 13, 0.9);
+  color: #fff;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.product-info {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.product-category {
+  font-size: 9px;
+  text-transform: uppercase;
+  color: var(--admin-purple-bright);
+  font-weight: 800;
+}
+
+.product-info h3 {
+  font-size: 13px;
+  margin: 0;
+}
+
+.product-info p {
+  font-size: 11px;
+  color: var(--admin-muted);
+  margin: 0;
+}
+
+.product-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--admin-border);
+}
+
+.product-price {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.enquire-button {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #6ee7b7;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
 }
 
 /* ==============================================================

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PC Calculators (Bottleneck &amp; Wattage) | Nicks Computers</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .tools-wrap { max-width: 1040px; margin: 0 auto; padding: 112px 24px 80px; }
+    .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 28px; }
+    .tool-card { background: #0d0d11; border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+    .tool-card h2 { margin: 0 0 8px; font-size: 22px; text-transform: uppercase; }
+    .tool-field { margin-bottom: 14px; }
+    .tool-field label { display: block; font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; }
+    .tool-field select, .tool-field input { width: 100%; background: #070709; border: 1px solid var(--border-strong); color: #fff; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+    .result-box { margin-top: 16px; padding: 16px; border-radius: 12px; background: #14141a; border: 1px solid rgba(242, 13, 13, 0.35); }
+    @media (max-width: 820px) { .tool-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="header-wrapper">
+    <header class="site-header">
+      <a class="brand" href="index.html">
+        <span class="brand-mark">N</span>
+        <span>NICKS <span class="brand-accent">COMPUTERS</span></span>
+      </a>
+      <nav class="main-nav">
+        <a href="pc-builder.html">Build PC</a>
+        <a href="index.html#prebuilts">Prebuilts</a>
+        <a href="tools.html" class="nav-highlight">Calculators</a>
+        <a href="index.html#shop-all">Components</a>
+      </nav>
+      <div class="header-actions">
+        <a href="index.html" class="btn btn-dark btn-sm">← Storefront</a>
+        <a href="admin.html" class="admin-pill-link">🔒 <span class="hide-sm">Admin</span></a>
+      </div>
+    </header>
+  </div>
+
+  <main class="tools-wrap">
+    <div class="section-kicker">PC TOOLS</div>
+    <h1 class="section-title">BOTTLENECK &amp; WATTAGE CALCULATORS</h1>
+    <p style="color:var(--text-muted);font-size:14px;">Verify CPU + GPU pairing balance and calculate your exact PSU wattage requirement before ordering.</p>
+
+    <div class="tool-grid">
+      <!-- Bottleneck Calculator -->
+      <section class="tool-card" id="bottleneck">
+        <h2><span class="text-primary">Bottleneck</span> Calculator</h2>
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:18px;">Check whether your processor and graphics card are properly balanced.</p>
+
+        <div class="tool-field">
+          <label for="bnCpu">Select Processor</label>
+          <select id="bnCpu">
+            <option value="98">AMD Ryzen 9 9950X (Score: 98)</option>
+            <option value="95">AMD Ryzen 7 7800X3D (Score: 95)</option>
+            <option value="92">Intel Core i7-14700K (Score: 92)</option>
+            <option value="82" selected>AMD Ryzen 5 7600X (Score: 82)</option>
+            <option value="76">Intel Core i5-14400F (Score: 76)</option>
+            <option value="65">AMD Ryzen 5 5500 (Score: 65)</option>
+          </select>
+        </div>
+
+        <div class="tool-field">
+          <label for="bnGpu">Select Graphics Card</label>
+          <select id="bnGpu">
+            <option value="98">NVIDIA RTX 4080 Super 16GB</option>
+            <option value="90" selected>NVIDIA RTX 4070 Super 12GB</option>
+            <option value="80">AMD Radeon RX 6700 XT 12GB</option>
+            <option value="76">NVIDIA RTX 4060 8GB</option>
+            <option value="60">NVIDIA GTX 1660 Super 6GB</option>
+          </select>
+        </div>
+
+        <div class="tool-field">
+          <label for="bnRes">Target Gaming Resolution</label>
+          <select id="bnRes">
+            <option value="1.05">1080p (Full HD)</option>
+            <option value="0.92" selected>1440p (QHD)</option>
+            <option value="0.8">4K (UHD)</option>
+          </select>
+        </div>
+
+        <div class="result-box" id="bnResult"></div>
+      </section>
+
+      <!-- Wattage Calculator -->
+      <section class="tool-card" id="wattage">
+        <h2><span class="text-primary">PSU Wattage</span> Calculator</h2>
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:18px;">Calculate peak system power draw and recommended 80+ PSU capacity.</p>
+
+        <div class="tool-field">
+          <label for="wCpu">CPU TDP Tier</label>
+          <select id="wCpu">
+            <option value="65">65W (Ryzen 5 / Core i5 Non-K)</option>
+            <option value="120" selected>120W–125W (Ryzen 7 / Core i7)</option>
+            <option value="170">170W–250W (Ryzen 9 / Core i9)</option>
+          </select>
+        </div>
+
+        <div class="tool-field">
+          <label for="wGpu">Graphics Card Tier</label>
+          <select id="wGpu">
+            <option value="115">115W–130W (RTX 4060 / RX 7600)</option>
+            <option value="220" selected>220W–250W (RTX 4070 Super / RX 7800 XT)</option>
+            <option value="320">320W+ (RTX 4080 Super / RTX 4090)</option>
+          </select>
+        </div>
+
+        <div class="tool-field">
+          <label for="wExtras">Drives, RGB Fans &amp; Liquid AIO</label>
+          <select id="wExtras">
+            <option value="60">Standard (1 SSD + Air Cooler)</option>
+            <option value="95" selected>Gaming (2 NVMe + 4 ARGB Fans + 240/360 AIO)</option>
+            <option value="140">Workstation (Multiple HDD/SSD + Custom Cooling)</option>
+          </select>
+        </div>
+
+        <div class="result-box" id="wResult"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    function calcBn() {
+      const cpu = Number(document.getElementById("bnCpu").value);
+      const gpu = Number(document.getElementById("bnGpu").value);
+      const resFactor = Number(document.getElementById("bnRes").value);
+      const effectiveGpu = gpu * resFactor;
+      const diff = Math.abs(cpu - effectiveGpu);
+      const pct = Math.min(45, Math.round(diff * 0.65));
+      const status = pct <= 8 ? "Perfectly Balanced" : pct <= 15 ? "Mild Bottleneck (Acceptable)" : "Noticeable Mismatch — Consider Upgrading";
+      const color = pct <= 8 ? "#6ee7b7" : pct <= 15 ? "#fcd34d" : "#fca5a5";
+      document.getElementById("bnResult").innerHTML = `
+        <div style="font-family:'Outfit',sans-serif;font-size:26px;font-weight:900;color:${color};">${pct}% Bottleneck</div>
+        <div style="font-size:13px;font-weight:700;margin-top:4px;">${status}</div>
+        <div style="font-size:11px;color:#a1a1aa;margin-top:6px;">Need help pairing parts? <a href="pc-builder.html" style="color:#f20d0d;font-weight:700;">Open PC Builder &rarr;</a></div>
+      `;
+    }
+
+    function calcWatt() {
+      const cpu = Number(document.getElementById("wCpu").value);
+      const gpu = Number(document.getElementById("wGpu").value);
+      const ext = Number(document.getElementById("wExtras").value);
+      const peak = cpu + gpu + ext;
+      const rec = Math.ceil((peak * 1.35) / 50) * 50;
+      const tier = rec <= 550 ? 550 : rec <= 650 ? 650 : rec <= 750 ? 750 : rec <= 850 ? 850 : 1000;
+      document.getElementById("wResult").innerHTML = `
+        <div style="font-size:12px;color:#a1a1aa;">Estimated Peak Load: <strong style="color:#fff;">${peak}W</strong></div>
+        <div style="font-family:'Outfit',sans-serif;font-size:26px;font-weight:900;color:#6ee7b7;margin-top:4px;">Recommended: ${tier}W 80+ PSU</div>
+        <div style="font-size:11px;color:#a1a1aa;margin-top:6px;">Includes 35% transient spike &amp; efficiency headroom.</div>
+      `;
+    }
+
+    ["bnCpu", "bnGpu", "bnRes"].forEach(id => document.getElementById(id).addEventListener("change", calcBn));
+    ["wCpu", "wGpu", "wExtras"].forEach(id => document.getElementById(id).addEventListener("change", calcWatt));
+    calcBn();
+    calcWatt();
+  </script>
+</body>
+</html>
