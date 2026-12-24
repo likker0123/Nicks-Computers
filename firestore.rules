@@ -1,0 +1,429 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structures:
+    //
+    // Collection: products
+    // Document ID: {productId} (e.g., slug + timestamp suffix)
+    // Fields:
+    //   - name: string (required, 1..200 chars) - Product display title
+    //   - category: string (required, 1..100 chars) - Display category name
+    //   - price: string (required, 1..60 chars) - Formatted INR price or "Ask for price"/"Ask for quote"
+    //   - id: string (optional, 1..128 chars, immutable, must equal productId if present)
+    //   - description: string (optional, 0..3000 chars) - Specs / summary
+    //   - badge: string (optional, 0..60 chars) - Promotional / status badge
+    //   - symbol: string (optional, 0..500000 chars) - Emoji (<=16 chars) or assets/, images/, https://, http://, data:image/
+    //   - brand: string (optional, 0..100 chars) - Manufacturer brand
+    //   - categoryKey: string (optional, 0..60 chars) - Normalized category slug
+    //   - stock: string (optional, 0..60 chars) - Stock status label
+    //   - mrp: string (optional, 0..60 chars) - Original MRP string
+    //   - sections: list of strings (optional, max 10 items, each 1..40 chars)
+    //   - builderPart: string (optional, 0..40 chars) - PC Builder slot key
+    //   - socket: string (optional, 0..40 chars) - CPU/Motherboard socket
+    //   - ramType: string (optional, 0..40 chars) - DDR4/DDR5
+    //   - wattage: number (optional, 0..5000) - PSU wattage
+    //   - tdp: number (optional, 0..2000) - Component TDP
+    //   - createdAt: int >= 0 or timestamp (optional, immutable once set)
+    //   - updatedAt: int >= 0 or timestamp (optional)
+    //
+    // Collection: orders
+    // Document ID: {orderId} (e.g., Razorpay order ID or NC-YYYY-XXXX)
+    // Fields:
+    //   - orderId: string (required, 1..128 chars, immutable, must equal {orderId})
+    //   - totalAmount: number (required, > 0 and <= 10000000) - Order total in INR
+    //   - items: list of maps (required, 1..50 items; item map: { id?, name, qty, price })
+    //   - customerEmail: string (required, valid email, <= 254 chars)
+    //   - status: string (required, in ['placed', 'confirmed', 'testing', 'shipped', 'delivered', 'cancelled'];
+    //             on non-admin create, must be in ['placed', 'confirmed'])
+    //   - uid: string (optional for admin, required == request.auth.uid for customer create, immutable)
+    //   - paymentId: string (optional, 0..128 chars)
+    //   - customerName: string (optional, 1..120 chars)
+    //   - customerPhone: string (optional, 7..20 chars)
+    //   - customerAddress: string (optional, 1..500 chars)
+    //   - date: string (optional, 1..64 chars, ISO 8601 date string)
+    //   - paymentStatus: string (optional, 1..120 chars)
+    //   - courier: string (optional, 0..100 chars)
+    //   - trackingId: string (optional, 0..100 chars)
+    //   - lastLocation: string (optional, 0..200 chars)
+    //   - eta: string (optional, 0..100 chars)
+    //   - notes: string (optional, 0..500 chars)
+    //   - createdAt: int >= 0 or timestamp (optional, immutable once set)
+    //   - updatedAt: int >= 0 or timestamp (optional)
+    //
+    // Collection: addresses
+    // Document ID: {addressId} (e.g., addr_<timestamp>)
+    // Fields:
+    //   - uid: string (required, == request.auth.uid on create, immutable)
+    //   - name: string (required, 1..120 chars) - Recipient name
+    //   - phone: string (required, 7..20 chars) - Contact number
+    //   - street: string (required, 1..400 chars) - Street / house / full address
+    //   - id: string (optional, 1..128 chars, immutable, must equal {addressId} if present)
+    //   - ownerEmail: string (optional, valid email or empty string, <= 254 chars)
+    //   - label: string (optional, in ['HOME', 'WORK', 'OTHER'])
+    //   - city: string (optional, 0..100 chars)
+    //   - state: string (optional, 0..100 chars)
+    //   - pincode: string (optional, 0..12 chars)
+    //   - isDefault: bool (optional)
+    //   - createdAt: int >= 0 or timestamp (optional, immutable once set)
+    //   - updatedAt: int >= 0 or timestamp (optional)
+    //
+    // Collection: users
+    // Document ID: {userId} (must match Firebase Auth uid)
+    // Fields:
+    //   - uid: string (required, 1..128 chars, immutable, must equal {userId})
+    //   - email: string (required, valid email or empty string, <= 254 chars)
+    //   - name: string (optional, 0..120 chars)
+    //   - phone: string (optional, 0..20 chars)
+    //   - address: string (optional, 0..500 chars)
+    //   - picture: string (optional, empty string or http(s) URL <= 500 chars)
+    //   - provider: string (optional, in ['email', 'google'])
+    //   - createdAt: int >= 0 or timestamp (optional, immutable once set)
+    //   - lastLoginAt: int >= 0 or timestamp (optional)
+    //   - updatedAt: int >= 0 or timestamp (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user is a trusted admin (custom claim OR verified bootstrap admin email)
+    function isAdmin() {
+      return isAuthenticated() && (
+        ('admin' in request.auth.token && request.auth.token.admin == true) ||
+        ('email' in request.auth.token &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email == 'singhayush5304@gmail.com' &&
+         request.auth.token.email_verified == true)
+      );
+    }
+
+    // Check if user owns the resource (for user-owned documents keyed by uid)
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if user is owner based on existing document's uid field
+    function isDocOwner() {
+      return isAuthenticated() &&
+        'uid' in resource.data &&
+        resource.data.uid == request.auth.uid;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        ('uid' in resource.data && request.resource.data.uid == resource.data.uid);
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields were not modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length on a field in request.resource.data
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional string (if present, must be string and within length)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate URL format (must start with https:// or http://)
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate Epoch ms integer or Firestore Timestamp
+    function isValidOptionalTime(field) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is int && request.resource.data[field] >= 0) ||
+        request.resource.data[field] is timestamp;
+    }
+
+    // Validate optional numeric range
+    function isValidOptionalNumber(field, minVal, maxVal) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is number &&
+         request.resource.data[field] >= minVal &&
+         request.resource.data[field] <= maxVal);
+    }
+
+    // Validate product symbol/image (emoji <= 16 chars OR safe asset/image URL/data:image)
+    function isValidProductSymbol(sym) {
+      return sym is string &&
+        sym.size() <= 500000 &&
+        (sym.size() <= 16 ||
+         sym.matches("^(assets/|images/|https://|http://|data:image/).*"));
+    }
+
+    // Validate sections list on products (up to 10 short tags)
+    function isValidSectionsList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 10 &&
+        (listVal.size() < 1 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 40)) &&
+        (listVal.size() < 2 || (listVal[1] is string && listVal[1].size() >= 1 && listVal[1].size() <= 40)) &&
+        (listVal.size() < 3 || (listVal[2] is string && listVal[2].size() >= 1 && listVal[2].size() <= 40));
+    }
+
+    // Validate a single order item map: { id?, name, qty, price }
+    function isValidOrderItem(item) {
+      return item is map &&
+        item.keys().hasAll(['name', 'qty', 'price']) &&
+        item.keys().hasOnly(['id', 'name', 'qty', 'price']) &&
+        item.name is string && item.name.size() >= 1 && item.name.size() <= 200 &&
+        item.qty is int && item.qty >= 1 && item.qty <= 100 &&
+        item.price is string && item.price.size() >= 1 && item.price.size() <= 60 &&
+        (!('id' in item) || (item.id is string && item.id.size() >= 1 && item.id.size() <= 128));
+    }
+
+    // Validate order status transitions for admin updates
+    function isValidOrderStatusTransition(prevStatus, newStatus) {
+      return newStatus == prevStatus ||
+        (prevStatus == 'placed' && newStatus in ['confirmed', 'testing', 'shipped', 'delivered', 'cancelled']) ||
+        (prevStatus == 'confirmed' && newStatus in ['testing', 'shipped', 'delivered', 'cancelled']) ||
+        (prevStatus == 'testing' && newStatus in ['shipped', 'delivered', 'cancelled']) ||
+        (prevStatus == 'shipped' && newStatus in ['delivered', 'cancelled']);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidProduct(data, productId) {
+      return hasRequiredFields(['name', 'category', 'price']) &&
+        hasOnlyAllowedFields([
+          'id', 'name', 'category', 'price', 'description', 'badge',
+          'symbol', 'brand', 'categoryKey', 'stock', 'mrp', 'sections',
+          'builderPart', 'socket', 'ramType', 'wattage', 'tdp',
+          'createdAt', 'updatedAt'
+        ]) &&
+        validStringLength('name', 1, 200) &&
+        validStringLength('category', 1, 100) &&
+        validStringLength('price', 1, 60) &&
+        (!('id' in data) || (data.id is string && data.id == productId && data.id.size() <= 128)) &&
+        isValidOptionalString('description', 0, 3000) &&
+        isValidOptionalString('badge', 0, 60) &&
+        (!('symbol' in data) || isValidProductSymbol(data.symbol)) &&
+        isValidOptionalString('brand', 0, 100) &&
+        isValidOptionalString('categoryKey', 0, 60) &&
+        isValidOptionalString('stock', 0, 60) &&
+        isValidOptionalString('mrp', 0, 60) &&
+        (!('sections' in data) || isValidSectionsList(data.sections)) &&
+        isValidOptionalString('builderPart', 0, 40) &&
+        isValidOptionalString('socket', 0, 40) &&
+        isValidOptionalString('ramType', 0, 40) &&
+        isValidOptionalNumber('wattage', 0, 5000) &&
+        isValidOptionalNumber('tdp', 0, 2000) &&
+        isValidOptionalTime('createdAt') &&
+        isValidOptionalTime('updatedAt');
+    }
+
+    function isValidOrder(data, orderId) {
+      return hasRequiredFields(['orderId', 'totalAmount', 'items', 'customerEmail', 'status']) &&
+        hasOnlyAllowedFields([
+          'orderId', 'totalAmount', 'items', 'customerEmail', 'status',
+          'uid', 'paymentId', 'customerName', 'customerPhone', 'customerAddress',
+          'date', 'paymentStatus', 'courier', 'trackingId', 'lastLocation',
+          'eta', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.orderId is string && data.orderId == orderId && data.orderId.size() <= 128 &&
+        data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 10000000 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
+        isValidOrderItem(data.items[0]) &&
+        (data.items.size() < 2 || isValidOrderItem(data.items[1])) &&
+        (data.items.size() < 3 || isValidOrderItem(data.items[2])) &&
+        isValidEmail(data.customerEmail) &&
+        data.status in ['placed', 'confirmed', 'testing', 'shipped', 'delivered', 'cancelled'] &&
+        isValidOptionalString('uid', 1, 128) &&
+        isValidOptionalString('paymentId', 0, 128) &&
+        isValidOptionalString('customerName', 1, 120) &&
+        isValidOptionalString('customerPhone', 7, 20) &&
+        isValidOptionalString('customerAddress', 1, 500) &&
+        isValidOptionalString('date', 1, 64) &&
+        isValidOptionalString('paymentStatus', 1, 120) &&
+        isValidOptionalString('courier', 0, 100) &&
+        isValidOptionalString('trackingId', 0, 100) &&
+        isValidOptionalString('lastLocation', 0, 200) &&
+        isValidOptionalString('eta', 0, 100) &&
+        isValidOptionalString('notes', 0, 500) &&
+        isValidOptionalTime('createdAt') &&
+        isValidOptionalTime('updatedAt');
+    }
+
+    function isValidAddress(data, addressId) {
+      return hasRequiredFields(['uid', 'name', 'phone', 'street']) &&
+        hasOnlyAllowedFields([
+          'id', 'uid', 'ownerEmail', 'label', 'name', 'phone',
+          'street', 'city', 'state', 'pincode', 'isDefault',
+          'createdAt', 'updatedAt'
+        ]) &&
+        validStringLength('uid', 1, 128) &&
+        validStringLength('name', 1, 120) &&
+        validStringLength('phone', 7, 20) &&
+        validStringLength('street', 1, 400) &&
+        (!('id' in data) || (data.id is string && data.id == addressId && data.id.size() <= 128)) &&
+        (!('ownerEmail' in data) || data.ownerEmail == '' || isValidEmail(data.ownerEmail)) &&
+        (!('label' in data) || data.label in ['HOME', 'WORK', 'OTHER']) &&
+        isValidOptionalString('city', 0, 100) &&
+        isValidOptionalString('state', 0, 100) &&
+        isValidOptionalString('pincode', 0, 12) &&
+        (!('isDefault' in data) || data.isDefault is bool) &&
+        isValidOptionalTime('createdAt') &&
+        isValidOptionalTime('updatedAt');
+    }
+
+    function isValidUser(data, userId) {
+      return hasRequiredFields(['uid', 'email']) &&
+        hasOnlyAllowedFields([
+          'uid', 'name', 'email', 'phone', 'address',
+          'picture', 'provider', 'createdAt', 'lastLoginAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
+        data.email is string && (data.email == '' || isValidEmail(data.email)) &&
+        isValidOptionalString('name', 0, 120) &&
+        isValidOptionalString('phone', 0, 20) &&
+        isValidOptionalString('address', 0, 500) &&
+        (!('picture' in data) || data.picture == '' || (isValidUrl(data.picture) && data.picture.size() <= 500)) &&
+        (!('provider' in data) || data.provider in ['email', 'google']) &&
+        isValidOptionalTime('createdAt') &&
+        isValidOptionalTime('lastLoginAt') &&
+        isValidOptionalTime('updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Storefront Product Catalogue
+    // Publicly readable by all storefront visitors; only admins can create, update, or delete.
+    match /products/{productId} {
+      allow read: if true;
+
+      allow create: if isAdmin() &&
+        isValidProduct(request.resource.data, productId);
+
+      allow update: if isAdmin() &&
+        isValidProduct(request.resource.data, productId) &&
+        (!('id' in resource.data) || ('id' in request.resource.data && request.resource.data.id == resource.data.id)) &&
+        (!('createdAt' in resource.data) || ('createdAt' in request.resource.data && request.resource.data.createdAt == resource.data.createdAt));
+
+      allow delete: if isAdmin();
+    }
+
+    // 2. Customer Orders
+    // Customers can read their own orders (by uid or verified email) and create new orders.
+    // Admins can read and update all orders (including fulfillment status/tracking).
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (
+        isAuthenticated() && (
+          ('uid' in resource.data && resource.data.uid == request.auth.uid) ||
+          ('email' in request.auth.token &&
+           'email_verified' in request.auth.token &&
+           request.auth.token.email_verified == true &&
+           resource.data.customerEmail == request.auth.token.email)
+        )
+      );
+
+      allow create: if isAuthenticated() &&
+        isValidOrder(request.resource.data, orderId) &&
+        (
+          isAdmin() ||
+          ('uid' in request.resource.data &&
+           request.resource.data.uid == request.auth.uid &&
+           request.resource.data.status in ['placed', 'confirmed'])
+        );
+
+      allow update: if isAdmin() &&
+        isValidOrder(request.resource.data, orderId) &&
+        areImmutableFieldsUnchanged(['orderId', 'uid', 'createdAt']) &&
+        isValidOrderStatusTransition(resource.data.status, request.resource.data.status);
+
+      allow delete: if false;
+    }
+
+    // 3. Saved Customer Delivery Addresses
+    // Strictly private to the authenticated owner (resource.data.uid == request.auth.uid).
+    match /addresses/{addressId} {
+      allow read: if isDocOwner();
+
+      allow create: if isAuthenticated() &&
+        isValidAddress(request.resource.data, addressId) &&
+        request.resource.data.uid == request.auth.uid;
+
+      allow update: if isDocOwner() &&
+        isValidAddress(request.resource.data, addressId) &&
+        uidNotModified() &&
+        (!('id' in resource.data) || ('id' in request.resource.data && request.resource.data.id == resource.data.id)) &&
+        (!('createdAt' in resource.data) || ('createdAt' in request.resource.data && request.resource.data.createdAt == resource.data.createdAt));
+
+      allow delete: if isDocOwner();
+    }
+
+    // 4. Customer Profile Metadata
+    // Strictly private to the authenticated account owner (request.auth.uid == userId).
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidUser(request.resource.data, userId) &&
+        uidUnchanged();
+
+      allow update: if isOwner(userId) &&
+        isValidUser(request.resource.data, userId) &&
+        uidNotModified() &&
+        (!('createdAt' in resource.data) || ('createdAt' in request.resource.data && request.resource.data.createdAt == resource.data.createdAt));
+
+      allow delete: if isOwner(userId);
+    }
+
+    // ===============================================================
+    // Default Deny Fallback
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

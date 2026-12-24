@@ -1,0 +1,252 @@
+/* ==============================================================
+   NICKS COMPUTERS - FIREBASE CLOUD SDK INTEGRATION (v11.1.0 Modular CDN)
+   Project: nicks-computers-da269
+   Provides: Firebase App, Analytics, Cloud Firestore Live Sync, & Auth
+   ============================================================== */
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+import { getAnalytics, isSupported as isAnalyticsSupported } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-analytics.js";
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDocs,
+  setDoc,
+  deleteDoc,
+  onSnapshot,
+  query,
+  where,
+  writeBatch
+} from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
+  signOut,
+  onAuthStateChanged,
+  updateProfile
+} from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA8SGS3nu19Sq-r7vstaXLK-aVr5fCWciE",
+  authDomain: "nicks-computers-da269.firebaseapp.com",
+  projectId: "nicks-computers-da269",
+  storageBucket: "nicks-computers-da269.firebasestorage.app",
+  messagingSenderId: "448690687219",
+  appId: "1:448690687219:web:148114b0ce602e603cbb86",
+  measurementId: "G-CHG1XXDZBJ"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+let analytics = null;
+isAnalyticsSupported()
+  .then((ok) => {
+    if (ok) analytics = getAnalytics(app);
+  })
+  .catch(() => {});
+
+const STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.storageKey) || "nicks_computers_products_v4";
+
+function dispatchProductsUpdated(products) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+  } catch (e) {}
+  window.dispatchEvent(new CustomEvent("nicks:products-synced", { detail: { products } }));
+}
+
+function dispatchStatus(status, detail = "") {
+  window.NICKS_FIREBASE.status = status;
+  window.NICKS_FIREBASE.statusDetail = detail;
+  window.dispatchEvent(new CustomEvent("nicks:firebase-status", { detail: { status, detail } }));
+}
+
+/* ==============================================================
+   FIRESTORE PRODUCTS SYNC
+   ============================================================== */
+let unsubscribeProducts = null;
+
+function subscribeProducts(onUpdate) {
+  if (unsubscribeProducts) unsubscribeProducts();
+  const colRef = collection(db, "products");
+  unsubscribeProducts = onSnapshot(
+    colRef,
+    (snapshot) => {
+      const list = [];
+      snapshot.forEach((docSnap) => {
+        list.push({ id: docSnap.id, ...docSnap.data() });
+      });
+      // Sort newest updated/created first if timestamps exist
+      list.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+      dispatchProductsUpdated(list);
+      dispatchStatus("connected", `${list.length} products live`);
+      if (typeof onUpdate === "function") onUpdate(list);
+    },
+    (error) => {
+      console.warn("Firestore products listener:", error.code || error.message);
+      dispatchStatus("error", error.code || error.message);
+    }
+  );
+  return unsubscribeProducts;
+}
+
+async function upsertProduct(product) {
+  if (!product || !product.id) return false;
+  const payload = {
+    ...product,
+    updatedAt: Date.now(),
+    createdAt: product.createdAt || Date.now()
+  };
+  await setDoc(doc(db, "products", product.id), payload, { merge: true });
+  return true;
+}
+
+async function removeProduct(productId) {
+  if (!productId) return false;
+  await deleteDoc(doc(db, "products", productId));
+  return true;
+}
+
+async function syncAllProducts(productsList) {
+  const colRef = collection(db, "products");
+  const existingSnap = await getDocs(colRef);
+  const batch = writeBatch(db);
+  const nextIds = new Set(productsList.map((p) => p.id));
+
+  existingSnap.forEach((docSnap) => {
+    if (!nextIds.has(docSnap.id)) {
+      batch.delete(docSnap.ref);
+    }
+  });
+
+  const now = Date.now();
+  productsList.forEach((p, idx) => {
+    batch.set(doc(db, "products", p.id), {
+      ...p,
+      updatedAt: now - idx,
+      createdAt: p.createdAt || now - idx
+    });
+  });
+
+  await batch.commit();
+  return true;
+}
+
+/* ==============================================================
+   FIRESTORE ORDERS & ADDRESSES
+   ============================================================== */
+async function saveOrder(order) {
+  if (!order || !order.orderId) return false;
+  const uid = auth.currentUser ? auth.currentUser.uid : null;
+  await setDoc(doc(db, "orders", order.orderId), {
+    ...order,
+    uid,
+    createdAt: Date.now()
+  });
+  return true;
+}
+
+async function fetchOrders(email, orderIdSearch = "") {
+  const colRef = collection(db, "orders");
+  if (orderIdSearch) {
+    const q = query(colRef, where("orderId", "==", orderIdSearch.trim()));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data());
+  }
+  if (email) {
+    const q = query(colRef, where("customerEmail", "==", email.toLowerCase()));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  }
+  return [];
+}
+
+async function saveAddress(addr) {
+  if (!addr || !addr.id) return false;
+  const uid = auth.currentUser ? auth.currentUser.uid : null;
+  await setDoc(doc(db, "addresses", addr.id), { ...addr, uid, updatedAt: Date.now() }, { merge: true });
+  return true;
+}
+
+async function removeAddress(addrId) {
+  if (!addrId) return false;
+  await deleteDoc(doc(db, "addresses", addrId));
+  return true;
+}
+
+/* ==============================================================
+   FIREBASE AUTHENTICATION HELPERS
+   ============================================================== */
+async function signInEmail(email, password) {
+  const cred = await signInWithEmailAndPassword(auth, email, password);
+  return cred.user;
+}
+
+async function registerEmail(name, email, password, phone = "", address = "") {
+  const cred = await createUserWithEmailAndPassword(auth, email, password);
+  if (name) {
+    await updateProfile(cred.user, { displayName: name });
+  }
+  await setDoc(doc(db, "users", cred.user.uid), {
+    uid: cred.user.uid,
+    name,
+    email: email.toLowerCase(),
+    phone,
+    address,
+    createdAt: Date.now()
+  }, { merge: true });
+  return cred.user;
+}
+
+async function signInGoogle() {
+  const provider = new GoogleAuthProvider();
+  const result = await signInWithPopup(auth, provider);
+  const u = result.user;
+  await setDoc(doc(db, "users", u.uid), {
+    uid: u.uid,
+    name: u.displayName || (u.email ? u.email.split("@")[0] : "Customer"),
+    email: (u.email || "").toLowerCase(),
+    picture: u.photoURL || "",
+    provider: "google",
+    lastLoginAt: Date.now()
+  }, { merge: true });
+  return u;
+}
+
+async function signOutUser() {
+  await signOut(auth);
+}
+
+function listenAuth(cb) {
+  return onAuthStateChanged(auth, cb);
+}
+
+window.NICKS_FIREBASE = {
+  config: firebaseConfig,
+  app,
+  db,
+  auth,
+  analytics,
+  status: "connecting",
+  statusDetail: "",
+  subscribeProducts,
+  upsertProduct,
+  removeProduct,
+  syncAllProducts,
+  saveOrder,
+  fetchOrders,
+  saveAddress,
+  removeAddress,
+  signInEmail,
+  registerEmail,
+  signInGoogle,
+  signOutUser,
+  listenAuth
+};
+
+// Auto-start real-time product sync on storefront & builder pages
+subscribeProducts();

@@ -73,12 +73,15 @@
             <span>NICKS<span class="brand-accent"> COMPUTERS</span></span>
           </a>
           <span class="admin-tag">STORE MANAGER</span>
-          <span class="sync-indicator" title="Connected to LocalStorage">
-            <span class="pulse-dot"></span> Live Sync
+          <span class="sync-indicator" id="firebaseSyncBadge" title="Firebase Cloud Firestore Status">
+            <span class="pulse-dot"></span> Connecting Firebase...
           </span>
         </div>
 
         <div class="admin-header-actions">
+          <button id="firebaseAdminAuthBtn" class="button button-secondary button-sm" title="Sign in with Firebase Admin Google Account for Cloud Writes">
+            🔥 Firebase Sign-In
+          </button>
           <a href="index.html" target="_blank" class="button button-secondary button-sm" title="Open storefront in new tab">
             <span>🌐 View Store</span> ↗
           </a>
@@ -515,6 +518,7 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script src="catalog-data.js"></script>
+  <script type="module" src="firebase-config.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

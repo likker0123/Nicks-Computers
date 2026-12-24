@@ -3,7 +3,7 @@
    Full Product Inventory & Price Increase/Decrease System
    ============================================================== */
 
-const STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.storageKey) || "nicks_computers_products_v3";
+const STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.storageKey) || "nicks_computers_products_v4";
 const PIN_STORAGE_KEY = "nicks_admin_pin";
 const AUTH_STORAGE_KEY = "nicks_admin_auth";
 const DEFAULT_PIN = "admin123";
@@ -102,17 +102,9 @@ const previewPrice = document.getElementById("previewPrice");
 function loadProducts() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
+    if (raw !== null) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // Merge any new default products that are not yet in user's saved list
-        const existingIds = new Set(parsed.map(p => p.id));
-        const newDefaults = DEFAULT_PRODUCTS.filter(dp => !existingIds.has(dp.id));
-        if (newDefaults.length > 0) {
-          const merged = [...newDefaults, ...parsed];
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-          return merged;
-        }
+      if (Array.isArray(parsed)) {
         return parsed;
       }
     }
@@ -124,12 +116,31 @@ function loadProducts() {
   return [...DEFAULT_PRODUCTS];
 }
 
-function saveProducts(newProducts) {
+let cloudSyncTimer = null;
+function syncToFirebaseCloud(list) {
+  if (!window.NICKS_FIREBASE || typeof window.NICKS_FIREBASE.syncAllProducts !== "function") return;
+  if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(async () => {
+    try {
+      await window.NICKS_FIREBASE.syncAllProducts(list);
+    } catch (err) {
+      console.warn("Firebase cloud write skipped/blocked:", err.code || err.message);
+      if (err.code === "permission-denied") {
+        showToast("Cloud save blocked by Firestore Rules — sign in via '🔥 Firebase Sign-In' or update Rules.", "error");
+      }
+    }
+  }, 300);
+}
+
+function saveProducts(newProducts, skipCloudSync = false) {
   products = newProducts;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
   updateMetrics();
   updateCategoryDropdowns();
   renderAdminProducts();
+  if (!skipCloudSync) {
+    syncToFirebaseCloud(products);
+  }
 }
 
 /* ==============================================================
@@ -1061,6 +1072,75 @@ window.addEventListener("storage", (e) => {
     renderAdminProducts();
   }
 });
+
+// Listen to live Firebase Firestore sync & status
+window.addEventListener("nicks:products-synced", (e) => {
+  if (e.detail && Array.isArray(e.detail.products)) {
+    products = e.detail.products;
+    updateMetrics();
+    updateCategoryDropdowns();
+    renderAdminProducts();
+  }
+});
+
+function updateFirebaseStatusUI(status, detail) {
+  const badge = document.getElementById("firebaseSyncBadge");
+  if (!badge) return;
+  if (status === "connected") {
+    badge.style.color = "#34d399";
+    badge.style.borderColor = "rgba(16, 185, 129, 0.35)";
+    badge.innerHTML = `<span class="pulse-dot"></span> Firebase Connected`;
+    badge.title = `Connected to Cloud Firestore (${detail})`;
+  } else if (status === "error") {
+    badge.style.color = "#fbbf24";
+    badge.style.borderColor = "rgba(245, 158, 11, 0.4)";
+    badge.innerHTML = `<span class="pulse-dot" style="background:#f59e0b;box-shadow:0 0 8px #f59e0b;"></span> Local + Setup Rules`;
+    badge.title = `Firestore listener note: ${detail}`;
+  }
+}
+
+window.addEventListener("nicks:firebase-status", (e) => {
+  if (e.detail) updateFirebaseStatusUI(e.detail.status, e.detail.detail);
+});
+
+const fbAdminAuthBtn = document.getElementById("firebaseAdminAuthBtn");
+if (fbAdminAuthBtn) {
+  fbAdminAuthBtn.addEventListener("click", async () => {
+    if (!window.NICKS_FIREBASE) return showToast("Firebase SDK still loading...", "error");
+    try {
+      if (window.NICKS_FIREBASE.auth.currentUser) {
+        await window.NICKS_FIREBASE.signOutUser();
+        showToast("Signed out from Firebase Admin.", "info");
+      } else {
+        const u = await window.NICKS_FIREBASE.signInGoogle();
+        showToast(`Firebase Admin signed in as ${u.email}`, "success");
+      }
+    } catch (err) {
+      showToast(`Firebase Sign-In: ${err.message || err.code}`, "error");
+    }
+  });
+}
+
+function wireFirebaseAuthWatcher() {
+  if (!window.NICKS_FIREBASE || typeof window.NICKS_FIREBASE.listenAuth !== "function") {
+    setTimeout(wireFirebaseAuthWatcher, 250);
+    return;
+  }
+  if (window.NICKS_FIREBASE.status) {
+    updateFirebaseStatusUI(window.NICKS_FIREBASE.status, window.NICKS_FIREBASE.statusDetail);
+  }
+  window.NICKS_FIREBASE.listenAuth((user) => {
+    if (!fbAdminAuthBtn) return;
+    if (user) {
+      fbAdminAuthBtn.textContent = `🔥 ${user.email || "Firebase Connected"}`;
+      fbAdminAuthBtn.title = "Click to sign out from Firebase Admin";
+    } else {
+      fbAdminAuthBtn.textContent = "🔥 Firebase Sign-In";
+      fbAdminAuthBtn.title = "Sign in with Firebase Admin Google Account for Cloud Writes";
+    }
+  });
+}
+wireFirebaseAuthWatcher();
 
 /* ==============================================================
    INITIALIZATION

@@ -487,16 +487,19 @@
   }
 
   function renderFlashDeals() {
+    const section = document.getElementById("flash-deals");
     const track = document.getElementById("flashDealsTrack");
     if (!track) return;
     track.replaceChildren();
 
     const deals = window.NICKS_FLASH_DEALS || [];
     const now = Date.now();
+    let renderedCount = 0;
 
     deals.forEach((deal, idx) => {
       const p = products.find(item => item.id === deal.productId);
       if (!p) return;
+      renderedCount++;
 
       if (!flashEndTimes[deal.productId]) {
         flashEndTimes[deal.productId] = now + (deal.hoursLeft || 12) * 3600 * 1000 + idx * 173000;
@@ -604,14 +607,18 @@
       track.appendChild(card);
     });
 
+    if (section) section.style.display = renderedCount > 0 ? "" : "none";
+
     if (flashTimerInterval) clearInterval(flashTimerInterval);
-    flashTimerInterval = setInterval(() => {
-      const current = Date.now();
-      document.querySelectorAll(".flash-timer-badge").forEach(el => {
-        const end = flashEndTimes[el.dataset.flashId];
-        if (end) el.textContent = formatCountdown(end - current);
-      });
-    }, 1000);
+    if (renderedCount > 0) {
+      flashTimerInterval = setInterval(() => {
+        const current = Date.now();
+        document.querySelectorAll(".flash-timer-badge").forEach(el => {
+          const end = flashEndTimes[el.dataset.flashId];
+          if (end) el.textContent = formatCountdown(end - current);
+        });
+      }, 1000);
+    }
   }
 
   /* ==============================================================
@@ -642,6 +649,9 @@
   }
 
   function renderCarousels() {
+    const trendingSection = document.getElementById("trending");
+    const prebuiltSection = document.getElementById("prebuilts");
+    const gpuSection = document.getElementById("gpus");
     const trendingTrack = document.getElementById("trendingTrack");
     const prebuiltTrack = document.getElementById("prebuiltTrack");
     const gpuTrack = document.getElementById("gpuTrack");
@@ -649,21 +659,23 @@
     if (trendingTrack) {
       trendingTrack.replaceChildren();
       const trendingItems = products.filter(p => (p.sections || []).includes("trending"));
-      (trendingItems.length ? trendingItems : products.slice(0, 8)).forEach(p => {
-        trendingTrack.appendChild(createProductCard(p));
-      });
+      const finalTrending = trendingItems.length ? trendingItems : products.slice(0, 8);
+      finalTrending.forEach(p => trendingTrack.appendChild(createProductCard(p)));
+      if (trendingSection) trendingSection.style.display = finalTrending.length ? "" : "none";
     }
 
     if (prebuiltTrack) {
       prebuiltTrack.replaceChildren();
       const prebuilts = products.filter(p => p.categoryKey === "prebuilts" || (p.category || "").toLowerCase().includes("prebuilt") || (p.category || "").toLowerCase().includes("pc"));
       prebuilts.forEach(p => prebuiltTrack.appendChild(createProductCard(p)));
+      if (prebuiltSection) prebuiltSection.style.display = prebuilts.length ? "" : "none";
     }
 
     if (gpuTrack) {
       gpuTrack.replaceChildren();
       const gpus = products.filter(p => p.categoryKey === "gpu" || (p.category || "").toLowerCase().includes("graphics") || (p.sections || []).includes("gpu"));
       gpus.forEach(p => gpuTrack.appendChild(createProductCard(p)));
+      if (gpuSection) gpuSection.style.display = gpus.length ? "" : "none";
     }
   }
 
@@ -1025,6 +1037,637 @@
     window.open(window.nicksWhatsappUrl(msg), "_blank", "noopener");
   });
 
+  /* ==============================================================
+     CUSTOMER ACCOUNT (LOGIN / REGISTER) & MY ORDERS TRACKING
+     ============================================================== */
+  const USERS_KEY = "nicks_customers_users_v1";
+  const SESSION_KEY = "nicks_customers_session_v1";
+  const ORDERS_KEY = "nicks_customers_orders_v1";
+  const ADDRESSES_KEY = "nicks_customers_addresses_v1";
+  const ORDER_STAGES = [
+    { key: "placed", label: "Order Placed" },
+    { key: "confirmed", label: "Confirmed" },
+    { key: "testing", label: "Stress Tested" },
+    { key: "shipped", label: "Shipped" },
+    { key: "delivered", label: "Delivered" }
+  ];
+
+  async function hashPassword(str) {
+    if (window.crypto && window.crypto.subtle) {
+      const data = new TextEncoder().encode("nicks_salt_" + str);
+      const buf = await window.crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+    return "local_" + btoa(unescape(encodeURIComponent(str)));
+  }
+
+  function loadUsers() { return loadJson(USERS_KEY, []); }
+  function saveUsers(users) { saveJson(USERS_KEY, users); }
+  function loadSession() { return loadJson(SESSION_KEY, null); }
+  function saveSession(user) { saveJson(SESSION_KEY, user); }
+
+  function loadAllOrders() {
+    const existing = loadJson(ORDERS_KEY, []);
+    return Array.isArray(existing) ? existing : [];
+  }
+
+  function saveOrderRecord(order) {
+    const list = loadAllOrders();
+    list.unshift(order);
+    saveJson(ORDERS_KEY, list);
+    window.NICKS_FIREBASE?.saveOrder(order).catch(err => console.warn("Cloud order save:", err.message));
+  }
+
+  /* Saved Addresses Helpers */
+  function loadAllAddresses() {
+    const existing = loadJson(ADDRESSES_KEY, []);
+    return Array.isArray(existing) ? existing : [];
+  }
+
+  function getUserAddresses(email) {
+    if (!email) return [];
+    const target = email.toLowerCase();
+    return loadAllAddresses().filter(a => (a.ownerEmail || "").toLowerCase() === target);
+  }
+
+  function saveAddressRecord(addrObj) {
+    let list = loadAllAddresses();
+    const owner = (addrObj.ownerEmail || "").toLowerCase();
+    if (addrObj.isDefault) {
+      list = list.map(a => (a.ownerEmail || "").toLowerCase() === owner ? { ...a, isDefault: false } : a);
+    } else if (!list.some(a => (a.ownerEmail || "").toLowerCase() === owner && a.id !== addrObj.id)) {
+      addrObj.isDefault = true;
+    }
+    const idx = list.findIndex(a => a.id === addrObj.id);
+    if (idx >= 0) list[idx] = addrObj;
+    else list.unshift(addrObj);
+    saveJson(ADDRESSES_KEY, list);
+    window.NICKS_FIREBASE?.saveAddress(addrObj).catch(err => console.warn("Cloud address save:", err.message));
+  }
+
+  function deleteAddressRecord(id) {
+    const list = loadAllAddresses().filter(a => a.id !== id);
+    saveJson(ADDRESSES_KEY, list);
+    window.NICKS_FIREBASE?.removeAddress(id).catch(err => console.warn("Cloud address delete:", err.message));
+  }
+
+  function setDefaultAddress(id, ownerEmail) {
+    const owner = (ownerEmail || "").toLowerCase();
+    const list = loadAllAddresses().map(a =>
+      (a.ownerEmail || "").toLowerCase() === owner ? { ...a, isDefault: a.id === id } : a
+    );
+    saveJson(ADDRESSES_KEY, list);
+  }
+
+  function formatFullAddress(a) {
+    return [a.street, a.city, a.state, a.pincode ? `- ${a.pincode}` : ""].filter(Boolean).join(", ").replace(", -", " -");
+  }
+
+  function updateAccountUI() {
+    const user = loadSession();
+    const dot = document.getElementById("accountOnlineDot");
+    const avatar = document.getElementById("acctAvatar");
+    const nameEl = document.getElementById("acctName");
+    const emailEl = document.getElementById("acctEmail");
+    if (user) {
+      if (dot) dot.style.display = "block";
+      if (avatar) {
+        if (user.picture) {
+          avatar.innerHTML = `<img src="${user.picture}" alt="${user.name}">`;
+        } else {
+          avatar.textContent = (user.name || "U").trim().charAt(0).toUpperCase();
+        }
+      }
+      if (nameEl) nameEl.textContent = user.name;
+      if (emailEl) emailEl.textContent = user.email;
+    } else {
+      if (dot) dot.style.display = "none";
+    }
+  }
+
+  function decodeGoogleJwt(token) {
+    try {
+      const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const json = decodeURIComponent(
+        atob(part).split("").map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join("")
+      );
+      return JSON.parse(json);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function openAuthModal(defaultTab = "login", afterLoginCallback = null) {
+    const googleClientId = (CFG.googleClientId || "").trim();
+    const googleBtnSvg = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C41.8 34.7 44 29.8 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>`;
+
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div>
+          <div class="section-kicker" style="margin-bottom:2px;">CUSTOMER ACCOUNT</div>
+          <h3 style="margin:0;font-size:20px;text-transform:uppercase;">Sign In / Register</h3>
+        </div>
+        <button type="button" class="icon-circle-btn" id="modalCloseX"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <div class="auth-tabs-bar">
+        <button type="button" class="auth-tab-btn${defaultTab === "login" ? " active" : ""}" id="mTabLogin">Sign In</button>
+        <button type="button" class="auth-tab-btn${defaultTab === "register" ? " active" : ""}" id="mTabRegister">Create Account</button>
+      </div>
+
+      <div id="googleAuthContainer" class="google-gis-slot">
+        <button type="button" class="btn-google-auth" id="mGoogleSignInBtn">
+          ${googleBtnSvg}
+          <span>Continue with Google</span>
+        </button>
+      </div>
+      <div class="auth-or-divider"><span>OR WITH EMAIL</span></div>
+
+      <form id="mLoginForm" style="display:${defaultTab === "login" ? "flex" : "none"};flex-direction:column;gap:11px;">
+        <input type="email" id="mLoginEmail" placeholder="Email Address *" required autocomplete="email" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
+        <input type="password" id="mLoginPass" placeholder="Password *" required autocomplete="current-password" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
+        <button type="submit" class="btn btn-red" style="width:100%;">Sign In &rarr;</button>
+        <button type="button" class="btn btn-dark btn-sm" id="mGuestTrackBtn" style="width:100%;">&#128666; Track Order by Order ID (Without Login)</button>
+      </form>
+
+      <form id="mRegForm" style="display:${defaultTab === "register" ? "flex" : "none"};flex-direction:column;gap:11px;">
+        <input type="text" id="mRegName" placeholder="Full Name *" required autocomplete="name" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
+        <input type="email" id="mRegEmail" placeholder="Email Address *" required autocomplete="email" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
+        <input type="tel" id="mRegPhone" placeholder="10-Digit Mobile Number *" required pattern="[0-9]{10}" autocomplete="tel" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
+        <textarea id="mRegAddress" rows="2" placeholder="Default Delivery Address &amp; Pincode" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;resize:vertical;"></textarea>
+        <input type="password" id="mRegPass" placeholder="Create Password (min 6 chars) *" minlength="6" required autocomplete="new-password" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
+        <button type="submit" class="btn btn-red" style="width:100%;">Create Account &rarr;</button>
+      </form>
+      <p style="font-size:11px;color:var(--text-dim);text-align:center;margin:14px 0 0;">Your orders, profile &amp; saved addresses stay synced in this browser.</p>
+    `);
+
+    /* Real Google Identity Services initialization if Client ID is configured */
+    const gSlot = document.getElementById("googleAuthContainer");
+    if (googleClientId && window.google?.accounts?.id && gSlot) {
+      try {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: (response) => {
+            const payload = decodeGoogleJwt(response.credential);
+            if (!payload || !payload.email) {
+              showToast("Google sign-in failed. Please try again.");
+              return;
+            }
+            const gUser = {
+              name: payload.name || payload.email.split("@")[0],
+              email: payload.email.toLowerCase(),
+              picture: payload.picture || "",
+              phone: "",
+              provider: "google"
+            };
+            const users = loadUsers();
+            if (!users.some(u => u.email === gUser.email)) {
+              users.push({ ...gUser, passwordHash: null });
+              saveUsers(users);
+            }
+            saveSession(gUser);
+            updateAccountUI();
+            showToast(`Signed in with Google as ${gUser.name}!`);
+            if (afterLoginCallback) afterLoginCallback();
+            else openMyOrdersModal();
+          }
+        });
+        gSlot.replaceChildren();
+        window.google.accounts.id.renderButton(gSlot, {
+          theme: "filled_black",
+          size: "large",
+          text: "continue_with",
+          shape: "rectangular",
+          width: 340
+        });
+      } catch (err) {
+        console.warn("Google GIS init fallback:", err);
+      }
+    }
+
+    document.getElementById("mGoogleSignInBtn")?.addEventListener("click", async () => {
+      if (window.NICKS_FIREBASE && typeof window.NICKS_FIREBASE.signInGoogle === "function") {
+        try {
+          const fbUser = await window.NICKS_FIREBASE.signInGoogle();
+          const gUser = {
+            name: fbUser.displayName || (fbUser.email ? fbUser.email.split("@")[0] : "Customer"),
+            email: (fbUser.email || "").toLowerCase(),
+            picture: fbUser.photoURL || "",
+            phone: "",
+            provider: "firebase-google"
+          };
+          saveSession(gUser);
+          updateAccountUI();
+          showToast(`Signed in with Google as ${gUser.name}!`);
+          if (afterLoginCallback) afterLoginCallback();
+          else openMyOrdersModal();
+          return;
+        } catch (err) {
+          console.warn("Firebase Google Sign-In fallback:", err.code || err.message);
+          if (err.code === "auth/operation-not-allowed") {
+            showToast("Enable Google Sign-In in Firebase Console > Authentication > Sign-in method.");
+            return;
+          }
+          if (err.code !== "auth/popup-closed-by-user") {
+            showToast(err.message || "Google Sign-In failed.");
+          }
+          return;
+        }
+      }
+      if (!googleClientId) {
+        showToast("Google Login setup: enable Google Auth in Firebase Console.");
+      } else {
+        showToast("Google Sign-In SDK is loading. Please try again in a second.");
+      }
+    });
+
+    const tabL = document.getElementById("mTabLogin");
+    const tabR = document.getElementById("mTabRegister");
+    const formL = document.getElementById("mLoginForm");
+    const formR = document.getElementById("mRegForm");
+
+    tabL?.addEventListener("click", () => {
+      tabL.classList.add("active"); tabR.classList.remove("active");
+      formL.style.display = "flex"; formR.style.display = "none";
+    });
+    tabR?.addEventListener("click", () => {
+      tabR.classList.add("active"); tabL.classList.remove("active");
+      formR.style.display = "flex"; formL.style.display = "none";
+    });
+    document.getElementById("modalCloseX")?.addEventListener("click", closeModal);
+    document.getElementById("mGuestTrackBtn")?.addEventListener("click", () => openMyOrdersModal("all", ""));
+
+    formL?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("mLoginEmail").value.trim().toLowerCase();
+      const pass = document.getElementById("mLoginPass").value;
+      if (window.NICKS_FIREBASE && typeof window.NICKS_FIREBASE.signInEmail === "function") {
+        try {
+          const fbUser = await window.NICKS_FIREBASE.signInEmail(email, pass);
+          saveSession({
+            name: fbUser.displayName || email.split("@")[0],
+            email: (fbUser.email || email).toLowerCase(),
+            phone: "",
+            address: ""
+          });
+          updateAccountUI();
+          showToast(`Welcome back, ${fbUser.displayName || email.split("@")[0]}!`);
+          if (afterLoginCallback) afterLoginCallback();
+          else openMyOrdersModal();
+          return;
+        } catch (err) {
+          if (err.code !== "auth/operation-not-allowed") {
+            showToast(err.code === "auth/invalid-credential" ? "Invalid email or password." : (err.message || "Sign in failed."));
+            return;
+          }
+        }
+      }
+      const hash = await hashPassword(pass);
+      const user = loadUsers().find(u => u.email === email && u.passwordHash === hash);
+      if (!user) {
+        showToast("Invalid email or password. Please try again or Create Account.");
+        return;
+      }
+      saveSession({ name: user.name, email: user.email, phone: user.phone, address: user.address });
+      updateAccountUI();
+      showToast(`Welcome back, ${user.name}!`);
+      if (afterLoginCallback) afterLoginCallback();
+      else openMyOrdersModal();
+    });
+
+    formR?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("mRegName").value.trim();
+      const email = document.getElementById("mRegEmail").value.trim().toLowerCase();
+      const phone = document.getElementById("mRegPhone").value.trim();
+      const address = document.getElementById("mRegAddress").value.trim();
+      const pass = document.getElementById("mRegPass").value;
+      if (window.NICKS_FIREBASE && typeof window.NICKS_FIREBASE.registerEmail === "function") {
+        try {
+          await window.NICKS_FIREBASE.registerEmail(name, email, pass, phone, address);
+          saveSession({ name, email, phone, address });
+          updateAccountUI();
+          showToast(`Account created on Firebase! Welcome, ${name}.`);
+          if (afterLoginCallback) afterLoginCallback();
+          else openMyOrdersModal();
+          return;
+        } catch (err) {
+          if (err.code !== "auth/operation-not-allowed") {
+            showToast(err.message || "Registration failed.");
+            return;
+          }
+        }
+      }
+      const users = loadUsers();
+      if (users.some(u => u.email === email)) {
+        showToast("An account with this email already exists. Please Sign In.");
+        return;
+      }
+      const passwordHash = await hashPassword(pass);
+      users.push({ name, email, phone, address, passwordHash });
+      saveUsers(users);
+      saveSession({ name, email, phone, address });
+      updateAccountUI();
+      showToast(`Account created! Welcome, ${name}.`);
+      if (afterLoginCallback) afterLoginCallback();
+      else openMyOrdersModal();
+    });
+  }
+
+  function renderOrderCardHtml(order) {
+    const stageIdx = Math.max(0, ORDER_STAGES.findIndex(s => s.key === (order.status || "placed").toLowerCase()));
+    const statusLabel = ORDER_STAGES[stageIdx]?.label || "Order Placed";
+    const statusClass = `status-${(order.status || "placed").toLowerCase()}`;
+    const formattedDate = new Date(order.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+
+    const isDelivered = (order.status || "").toLowerCase() === "delivered";
+    const timelineHtml = ORDER_STAGES.map((st, idx) => {
+      const cls = (isDelivered || idx < stageIdx) ? "done" : idx === stageIdx ? "current" : "";
+      const iconText = (isDelivered || idx < stageIdx) ? "&#10003;" : (idx + 1);
+      return `
+        <div class="ot-step ${cls}">
+          <div class="ot-dot">${iconText}</div>
+          <div class="ot-label">${st.label}</div>
+        </div>
+      `;
+    }).join("");
+
+    const itemsHtml = (order.items || []).map(it =>
+      `<div>&bull; <strong>${it.qty}x</strong> ${it.name} <span style="color:var(--text-dim);">(${it.price})</span></div>`
+    ).join("");
+
+    const waHelp = window.nicksWhatsappUrl(`Hi Nicks Computers! I need help/update on my Order ID: ${order.orderId} (${window.nicksFormatINR(order.totalAmount)}).`);
+
+    return `
+      <div class="order-card">
+        <div class="order-card-head">
+          <div>
+            <div style="font-family:'Outfit',sans-serif;font-size:15px;font-weight:900;color:#fff;">#${order.orderId}</div>
+            <div style="font-size:11px;color:var(--text-dim);">Placed on ${formattedDate} &bull; ${order.paymentStatus || "Razorpay"}</div>
+          </div>
+          <div style="text-align:right;">
+            <span class="order-status-pill ${statusClass}">${statusLabel}</span>
+            <div style="font-family:'Outfit',sans-serif;font-size:17px;font-weight:800;margin-top:4px;">${window.nicksFormatINR(order.totalAmount)}</div>
+          </div>
+        </div>
+
+        <div class="order-timeline">${timelineHtml}</div>
+
+        <div class="order-tracking-box">
+          <div><span>Courier</span><strong>${order.courier || "Assigning Partner"}</strong></div>
+          <div><span>Tracking ID</span><strong>${order.trackingId || "Pending Dispatch"}</strong></div>
+          <div><span>Latest Status</span><strong>${order.lastLocation || "Order received at Nicks Studio"}</strong></div>
+          <div><span>Est. Delivery</span><strong>${order.eta || "3–5 Business Days"}</strong></div>
+        </div>
+
+        <div class="order-items-mini">${itemsHtml}</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-bottom:12px;">&#128205; Ship to: ${order.customerName} (${order.customerPhone}) &mdash; ${order.customerAddress}</div>
+
+        <div class="order-actions-row">
+          <a href="${waHelp}" target="_blank" rel="noopener noreferrer" class="btn btn-green btn-sm">WhatsApp Support &nearr;</a>
+          <button type="button" class="btn btn-dark btn-sm" data-invoice-id="${order.orderId}">Print / Save Invoice</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function openMyOrdersModal(filterTab = "all", trackQuery = "") {
+    const user = loadSession();
+    const allOrders = loadAllOrders();
+    let visibleOrders = trackQuery
+      ? allOrders.filter(o =>
+          o.orderId.toLowerCase().includes(trackQuery.toLowerCase()) ||
+          (o.trackingId || "").toLowerCase().includes(trackQuery.toLowerCase())
+        )
+      : user
+        ? allOrders.filter(o => (o.customerEmail || "").toLowerCase() === user.email.toLowerCase())
+        : [];
+
+    if (filterTab === "active") visibleOrders = visibleOrders.filter(o => o.status !== "delivered");
+    if (filterTab === "delivered") visibleOrders = visibleOrders.filter(o => o.status === "delivered");
+
+    const ordersHtml = visibleOrders.length
+      ? visibleOrders.map(renderOrderCardHtml).join("")
+      : `<div style="text-align:center;padding:30px 16px;color:var(--text-muted);font-size:13px;">
+           ${trackQuery
+             ? `No order found matching "<strong>${trackQuery}</strong>".`
+             : user
+               ? "You haven't placed any orders yet. Shop PCs & components or use Track by Order ID above!"
+               : "Sign in to see your full order history, or enter your Order ID above to track."}
+         </div>`;
+
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div>
+          <div class="section-kicker" style="margin-bottom:2px;">ORDER TRACKING</div>
+          <h3 style="margin:0;font-size:20px;text-transform:uppercase;">${user ? `${user.name}'s Orders` : "Track Your Order"}</h3>
+        </div>
+        <button type="button" class="icon-circle-btn" id="modalCloseX"><span class="material-symbols-outlined">close</span></button>
+      </div>
+
+      <form id="orderTrackSearchForm" class="orders-track-search">
+        <input type="text" id="orderTrackInput" value="${trackQuery}" placeholder="Track by Order ID or Tracking ID (e.g. NC-2026-1042)">
+        <button type="submit" class="btn btn-red btn-sm">Track</button>
+      </form>
+
+      <div class="orders-filter-row">
+        <button type="button" class="filter-chip${filterTab === "all" ? " active" : ""}" data-of="all">All Orders</button>
+        <button type="button" class="filter-chip${filterTab === "active" ? " active" : ""}" data-of="active">Active / In Transit</button>
+        <button type="button" class="filter-chip${filterTab === "delivered" ? " active" : ""}" data-of="delivered">Delivered</button>
+        ${!user ? `<button type="button" class="btn btn-dark btn-sm" id="ordersSignInBtn" style="margin-left:auto;">Sign In to View All</button>` : ""}
+      </div>
+
+      <div>${ordersHtml}</div>
+    `);
+
+    document.getElementById("modalCloseX")?.addEventListener("click", closeModal);
+    document.getElementById("ordersSignInBtn")?.addEventListener("click", () => openAuthModal("login"));
+    document.getElementById("orderTrackSearchForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      openMyOrdersModal(filterTab, document.getElementById("orderTrackInput").value.trim());
+    });
+    genericModalContent.querySelectorAll("[data-of]").forEach(btn => {
+      btn.addEventListener("click", () => openMyOrdersModal(btn.dataset.of, trackQuery));
+    });
+    genericModalContent.querySelectorAll("[data-invoice-id]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const ord = allOrders.find(o => o.orderId === btn.dataset.invoiceId);
+        if (!ord) return;
+        const win = window.open("", "_blank", "width=700,height=640");
+        if (!win) return;
+        win.document.write(`
+          <html><head><title>Invoice #${ord.orderId} - Nicks Computers</title>
+          <style>body{font-family:Arial,sans-serif;padding:30px;color:#111}h1{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:10px;text-align:left}th{background:#f5f5f5}</style>
+          </head><body>
+          <h1>NICKS COMPUTERS</h1><p>Phone: ${CFG.phoneDisplay} &bull; Email: ${CFG.email}</p><hr>
+          <p><strong>Order ID:</strong> ${ord.orderId}<br><strong>Payment ID:</strong> ${ord.paymentId || "N/A"}<br><strong>Date:</strong> ${new Date(ord.date).toLocaleString("en-IN")}<br><strong>Status:</strong> ${ord.status.toUpperCase()}</p>
+          <p><strong>Customer:</strong> ${ord.customerName} (${ord.customerPhone})<br><strong>Address:</strong> ${ord.customerAddress}</p>
+          <table><tr><th>Item</th><th>Qty</th><th>Price</th></tr>
+          ${(ord.items || []).map(i => `<tr><td>${i.name}</td><td>${i.qty}</td><td>${i.price}</td></tr>`).join("")}
+          </table>
+          <h3>Total Paid: ${window.nicksFormatINR(ord.totalAmount)}</h3>
+          <script>window.print();</script></body></html>
+        `);
+        win.document.close();
+      });
+    });
+  }
+
+  /* Saved Addresses Manager Modal */
+  function openAddressesModal(editingId = null) {
+    const user = loadSession();
+    if (!user) {
+      openAuthModal("login", () => openAddressesModal());
+      return;
+    }
+    const addrs = getUserAddresses(user.email);
+    const editing = editingId ? addrs.find(a => a.id === editingId) : null;
+
+    const listHtml = addrs.length
+      ? addrs.map(a => `
+          <div class="address-card${a.isDefault ? " default-addr" : ""}">
+            <div class="address-card-top">
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span class="addr-badge">${(a.label || "HOME").toUpperCase()}</span>
+                ${a.isDefault ? `<span class="addr-badge addr-badge-default">&#10003; DEFAULT</span>` : ""}
+              </div>
+              <span style="font-size:11px;color:var(--text-dim);">${a.pincode || ""}</span>
+            </div>
+            <strong style="font-size:13px;color:#fff;display:block;margin-bottom:2px;">${a.name} &bull; ${a.phone}</strong>
+            <div style="font-size:12px;color:#d4d4d8;">${formatFullAddress(a)}</div>
+            <div class="address-actions">
+              ${!a.isDefault ? `<button type="button" class="btn btn-dark btn-sm" data-addr-default="${a.id}">Set Default</button>` : ""}
+              <button type="button" class="btn btn-dark btn-sm" data-addr-edit="${a.id}">Edit</button>
+              <button type="button" class="btn btn-dark btn-sm" data-addr-del="${a.id}" style="color:#fca5a5;">Delete</button>
+            </div>
+          </div>
+        `).join("")
+      : `<div style="text-align:center;padding:18px;color:var(--text-muted);font-size:12px;background:#141418;border:1px solid var(--border);border-radius:10px;margin-bottom:14px;">No saved addresses yet. Add your delivery address below for faster checkout!</div>`;
+
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div>
+          <div class="section-kicker" style="margin-bottom:2px;">ADDRESS BOOK</div>
+          <h3 style="margin:0;font-size:20px;text-transform:uppercase;">Saved Addresses</h3>
+        </div>
+        <button type="button" class="icon-circle-btn" id="modalCloseX"><span class="material-symbols-outlined">close</span></button>
+      </div>
+
+      <div style="margin-bottom:16px;">${listHtml}</div>
+
+      <div style="border-top:1px solid var(--border);padding-top:16px;">
+        <h4 style="margin:0 0 12px;font-size:14px;text-transform:uppercase;letter-spacing:0.06em;">${editing ? "Edit Address" : "+ Add New Address"}</h4>
+        <form id="saveAddressForm" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <select id="addrLabel" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:10px 12px;border-radius:8px;font-size:13px;">
+              <option value="HOME"${(!editing || editing.label === "HOME") ? " selected" : ""}>Home</option>
+              <option value="WORK"${editing?.label === "WORK" ? " selected" : ""}>Work / Office</option>
+              <option value="OTHER"${editing?.label === "OTHER" ? " selected" : ""}>Other</option>
+            </select>
+            <input type="text" id="addrPincode" value="${editing?.pincode || ""}" placeholder="6-Digit Pincode *" pattern="[0-9]{6}" required style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:10px 12px;border-radius:8px;font-size:13px;">
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <input type="text" id="addrName" value="${editing?.name || user.name || ""}" placeholder="Full Name *" required style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:10px 12px;border-radius:8px;font-size:13px;">
+            <input type="tel" id="addrPhone" value="${editing?.phone || user.phone || ""}" placeholder="10-Digit Mobile *" pattern="[0-9]{10}" required style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:10px 12px;border-radius:8px;font-size:13px;">
+          </div>
+          <textarea id="addrStreet" rows="2" placeholder="House / Flat No., Building, Area, Landmark *" required style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:10px 12px;border-radius:8px;font-size:13px;resize:vertical;">${editing?.street || ""}</textarea>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <input type="text" id="addrCity" value="${editing?.city || ""}" placeholder="City *" required style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:10px 12px;border-radius:8px;font-size:13px;">
+            <input type="text" id="addrState" value="${editing?.state || ""}" placeholder="State *" required style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:10px 12px;border-radius:8px;font-size:13px;">
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#d4d4d8;cursor:pointer;">
+            <input type="checkbox" id="addrIsDefault"${(!addrs.length || editing?.isDefault) ? " checked" : ""} style="accent-color:var(--primary);">
+            Set as Default Delivery Address
+          </label>
+          <div style="display:flex;gap:8px;">
+            <button type="submit" class="btn btn-red btn-sm" style="flex:1;">${editing ? "Update Address" : "Save Address"}</button>
+            ${editing ? `<button type="button" class="btn btn-dark btn-sm" id="cancelEditAddr">Cancel</button>` : ""}
+          </div>
+        </form>
+      </div>
+    `);
+
+    document.getElementById("modalCloseX")?.addEventListener("click", closeModal);
+    document.getElementById("cancelEditAddr")?.addEventListener("click", () => openAddressesModal());
+
+    genericModalContent.querySelectorAll("[data-addr-default]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        setDefaultAddress(btn.dataset.addrDefault, user.email);
+        showToast("Default address updated!");
+        openAddressesModal();
+      });
+    });
+    genericModalContent.querySelectorAll("[data-addr-edit]").forEach(btn => {
+      btn.addEventListener("click", () => openAddressesModal(btn.dataset.addrEdit));
+    });
+    genericModalContent.querySelectorAll("[data-addr-del]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        deleteAddressRecord(btn.dataset.addrDel);
+        showToast("Address removed.");
+        openAddressesModal();
+      });
+    });
+
+    document.getElementById("saveAddressForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      saveAddressRecord({
+        id: editing ? editing.id : `addr_${Date.now()}`,
+        ownerEmail: user.email,
+        label: document.getElementById("addrLabel").value,
+        name: document.getElementById("addrName").value.trim(),
+        phone: document.getElementById("addrPhone").value.trim(),
+        street: document.getElementById("addrStreet").value.trim(),
+        city: document.getElementById("addrCity").value.trim(),
+        state: document.getElementById("addrState").value.trim(),
+        pincode: document.getElementById("addrPincode").value.trim(),
+        isDefault: document.getElementById("addrIsDefault").checked
+      });
+      showToast(editing ? "Address updated!" : "Address saved!");
+      openAddressesModal();
+    });
+  }
+
+  /* Wire Header Account Button & Dropdown */
+  const accountWrapper = document.getElementById("accountWrapper");
+  const accountDropdown = document.getElementById("accountDropdown");
+  document.getElementById("openAccountBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!loadSession()) {
+      openAuthModal("login");
+      return;
+    }
+    accountDropdown?.classList.toggle("open");
+  });
+  document.addEventListener("click", (e) => {
+    if (accountWrapper && !accountWrapper.contains(e.target)) {
+      accountDropdown?.classList.remove("open");
+    }
+  });
+  document.getElementById("acctMyOrdersBtn")?.addEventListener("click", () => {
+    accountDropdown?.classList.remove("open");
+    openMyOrdersModal("all");
+  });
+  document.getElementById("acctAddressesBtn")?.addEventListener("click", () => {
+    accountDropdown?.classList.remove("open");
+    openAddressesModal();
+  });
+  document.getElementById("acctTrackOrderBtn")?.addEventListener("click", () => {
+    accountDropdown?.classList.remove("open");
+    openMyOrdersModal("all");
+  });
+  document.getElementById("acctLogoutBtn")?.addEventListener("click", () => {
+    localStorage.removeItem(SESSION_KEY);
+    window.NICKS_FIREBASE?.signOutUser().catch(() => {});
+    accountDropdown?.classList.remove("open");
+    updateAccountUI();
+    showToast("Logged out successfully.");
+  });
+  document.getElementById("footerMyOrdersLink")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    openMyOrdersModal("all");
+  });
+
+  updateAccountUI();
+
   /* Razorpay Secure Checkout Flow (Netlify Functions + Test-Key Fallback) */
   function openRazorpayCheckout() {
     if (!cart.length) {
@@ -1041,6 +1684,27 @@
       return;
     }
 
+    const activeUser = loadSession();
+    const savedAddrs = activeUser ? getUserAddresses(activeUser.email) : [];
+    const defaultAddr = savedAddrs.find(a => a.isDefault) || savedAddrs[0] || null;
+    const prefillName = defaultAddr?.name || activeUser?.name || "";
+    const prefillPhone = defaultAddr?.phone || activeUser?.phone || "";
+    const prefillAddress = defaultAddr ? formatFullAddress(defaultAddr) : (activeUser?.address || "");
+
+    const savedChipsHtml = savedAddrs.length
+      ? `<div style="margin-bottom:8px;">
+           <div style="font-size:10px;font-weight:800;letter-spacing:0.08em;color:var(--text-dim);margin-bottom:6px;">SELECT SAVED ADDRESS:</div>
+           <div class="checkout-saved-addrs">
+             ${savedAddrs.map(a => `
+               <button type="button" class="saved-addr-chip${defaultAddr && defaultAddr.id === a.id ? " selected" : ""}" data-pick-addr="${a.id}">
+                 <strong>${a.label}${a.isDefault ? " • DEFAULT" : ""}</strong>
+                 <span>${a.name} — ${a.city || a.pincode}</span>
+               </button>
+             `).join("")}
+           </div>
+         </div>`
+      : "";
+
     openModal(`
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
         <div>
@@ -1053,15 +1717,29 @@
         <span style="font-size:13px;color:var(--text-muted);">Payable Amount (${cart.reduce((s, i) => s + i.qty, 0)} item(s))</span>
         <strong style="font-family:'Outfit',sans-serif;font-size:22px;color:#fff;">${window.nicksFormatINR(total)}</strong>
       </div>
+      ${savedChipsHtml}
       <form id="rzpCustomerForm" style="display:flex;flex-direction:column;gap:11px;">
-        <input type="text" id="rzpCustName" placeholder="Full Name *" required autocomplete="name" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
-        <input type="email" id="rzpCustEmail" placeholder="Email Address *" required autocomplete="email" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
-        <input type="tel" id="rzpCustPhone" placeholder="10-Digit Mobile Number *" required pattern="[0-9]{10}" autocomplete="tel" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
-        <textarea id="rzpCustAddress" rows="2" placeholder="Delivery Address &amp; Pincode *" required style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;resize:vertical;"></textarea>
+        <input type="text" id="rzpCustName" value="${prefillName}" placeholder="Full Name *" required autocomplete="name" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
+        <input type="email" id="rzpCustEmail" value="${activeUser?.email || ""}" placeholder="Email Address *" required autocomplete="email" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
+        <input type="tel" id="rzpCustPhone" value="${prefillPhone}" placeholder="10-Digit Mobile Number *" required pattern="[0-9]{10}" autocomplete="tel" style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;">
+        <textarea id="rzpCustAddress" rows="2" placeholder="Delivery Address &amp; Pincode *" required style="background:#08080a;border:1px solid var(--border-strong);color:#fff;padding:11px 14px;border-radius:8px;resize:vertical;">${prefillAddress}</textarea>
+        ${activeUser ? `<label style="display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#d4d4d8;cursor:pointer;"><input type="checkbox" id="rzpSaveAddrChk" style="accent-color:var(--primary);"> Save this address to my Address Book</label>` : ""}
         <button type="submit" class="btn btn-red" id="rzpProceedBtn" style="width:100%;">Proceed to Razorpay (UPI / Cards / NetBanking) &rarr;</button>
-        <div style="font-size:11px;color:var(--text-dim);text-align:center;">&#128274; Powered by Razorpay &bull; Instant receipt &amp; WhatsApp order sync</div>
+        <div style="font-size:11px;color:var(--text-dim);text-align:center;">&#128274; Powered by Razorpay &bull; Auto-saved to My Orders</div>
       </form>
     `);
+
+    genericModalContent.querySelectorAll("[data-pick-addr]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const picked = savedAddrs.find(a => a.id === btn.dataset.pickAddr);
+        if (!picked) return;
+        genericModalContent.querySelectorAll("[data-pick-addr]").forEach(b => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        document.getElementById("rzpCustName").value = picked.name || "";
+        document.getElementById("rzpCustPhone").value = picked.phone || "";
+        document.getElementById("rzpCustAddress").value = formatFullAddress(picked);
+      });
+    });
 
     document.getElementById("modalCloseX")?.addEventListener("click", closeModal);
     document.getElementById("rzpCustomerForm")?.addEventListener("submit", async (e) => {
@@ -1072,6 +1750,21 @@
         phone: document.getElementById("rzpCustPhone").value.trim(),
         address: document.getElementById("rzpCustAddress").value.trim()
       };
+      if (activeUser && document.getElementById("rzpSaveAddrChk")?.checked) {
+        const pinMatch = customer.address.match(/\b(\d{6})\b/);
+        saveAddressRecord({
+          id: `addr_${Date.now()}`,
+          ownerEmail: activeUser.email,
+          label: "HOME",
+          name: customer.name,
+          phone: customer.phone,
+          street: customer.address,
+          city: "",
+          state: "",
+          pincode: pinMatch ? pinMatch[1] : "",
+          isDefault: false
+        });
+      }
       const itemsSnapshot = cart.map(i => {
         const prod = products.find(p => p.id === i.id) || i;
         return { name: prod.name, qty: i.qty, price: prod.price };
@@ -1151,6 +1844,25 @@
             }
           }
 
+          const localOrderId = response.razorpay_order_id || `NC-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+          saveOrderRecord({
+            orderId: localOrderId,
+            paymentId: response.razorpay_payment_id,
+            customerEmail: customer.email.toLowerCase(),
+            customerName: customer.name,
+            customerPhone: customer.phone,
+            customerAddress: customer.address,
+            date: new Date().toISOString(),
+            totalAmount: total,
+            status: "confirmed",
+            paymentStatus: `${verifiedStatus} (Razorpay)`,
+            courier: "Assigning Partner",
+            trackingId: "Pending Dispatch",
+            lastLocation: "Order confirmed at Nicks Computers Studio",
+            eta: "3–5 Business Days",
+            items: itemsSnapshot
+          });
+
           cart = [];
           saveJson(CFG.cartStorageKey, cart);
           updateCartUI();
@@ -1158,8 +1870,8 @@
 
           const receiptMsg =
             `Hi Nicks Computers! I just completed payment via Razorpay.\n\n` +
+            `Order ID: ${localOrderId}\n` +
             `Payment ID: ${response.razorpay_payment_id}\n` +
-            `${response.razorpay_order_id ? `Order ID: ${response.razorpay_order_id}\n` : ""}` +
             `Status: ${verifiedStatus}\n` +
             `Amount: ${window.nicksFormatINR(total)}\n` +
             `Name: ${customer.name} (${customer.phone})\n` +
@@ -1173,14 +1885,17 @@
               <h3 style="margin:6px 0 8px;font-size:22px;text-transform:uppercase;">Order Confirmed!</h3>
               <p style="font-size:13px;color:var(--text-muted);margin:0 0 16px;">Status: <strong style="color:#34d399;">${verifiedStatus}</strong></p>
               <div style="background:#141418;border:1px solid var(--border);border-radius:12px;padding:14px;text-align:left;font-size:12px;display:flex;flex-direction:column;gap:6px;margin-bottom:16px;">
+                <div style="display:flex;justify-content:space-between;"><span>Order ID</span><strong>#${localOrderId}</strong></div>
                 <div style="display:flex;justify-content:space-between;"><span>Payment ID</span><strong>${response.razorpay_payment_id}</strong></div>
                 <div style="display:flex;justify-content:space-between;"><span>Total Paid</span><strong style="color:#34d399;">${window.nicksFormatINR(total)}</strong></div>
                 <div style="display:flex;justify-content:space-between;"><span>Customer</span><strong>${customer.name}</strong></div>
               </div>
+              <button type="button" class="btn btn-red" id="trackNewOrderBtn" style="width:100%;margin-bottom:8px;">&#128666; Track This Order in My Orders</button>
               <a href="${window.nicksWhatsappUrl(receiptMsg)}" target="_blank" rel="noopener noreferrer" class="btn btn-green" style="width:100%;margin-bottom:8px;">Send Receipt on WhatsApp &nearr;</a>
               <button type="button" class="btn btn-dark btn-sm" id="modalCloseX" style="width:100%;">Continue Shopping</button>
             </div>
           `);
+          document.getElementById("trackNewOrderBtn")?.addEventListener("click", () => openMyOrdersModal("all", localOrderId));
           document.getElementById("modalCloseX")?.addEventListener("click", closeModal);
         }
       };
@@ -1498,6 +2213,10 @@
       refreshAllViews();
       showToast("Store inventory synced with Admin updates!");
     }
+  });
+
+  window.addEventListener("nicks:products-synced", () => {
+    refreshAllViews();
   });
 
   window.addEventListener("keydown", (e) => {

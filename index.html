@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 
@@ -55,6 +56,33 @@
           <span class="material-symbols-outlined">shopping_cart</span>
           <span class="badge-count" id="cartBadge">0</span>
         </button>
+        <div class="account-wrapper" id="accountWrapper">
+          <button type="button" class="icon-circle-btn" id="openAccountBtn" aria-label="Account &amp; My Orders" title="Account &amp; My Orders">
+            <span class="material-symbols-outlined" id="accountBtnIcon">person</span>
+            <span class="account-online-dot" id="accountOnlineDot" style="display:none;"></span>
+          </button>
+          <div class="account-dropdown" id="accountDropdown" aria-hidden="true">
+            <div class="account-drop-header">
+              <div class="account-avatar" id="acctAvatar">U</div>
+              <div class="account-meta">
+                <strong id="acctName">Guest</strong>
+                <small id="acctEmail">Not signed in</small>
+              </div>
+            </div>
+            <button type="button" class="account-drop-item" id="acctMyOrdersBtn">
+              <span class="material-symbols-outlined">inventory_2</span> My Orders
+            </button>
+            <button type="button" class="account-drop-item" id="acctAddressesBtn">
+              <span class="material-symbols-outlined">location_on</span> Saved Addresses
+            </button>
+            <button type="button" class="account-drop-item" id="acctTrackOrderBtn">
+              <span class="material-symbols-outlined">local_shipping</span> Track Order
+            </button>
+            <button type="button" class="account-drop-item account-logout" id="acctLogoutBtn">
+              <span class="material-symbols-outlined">logout</span> Logout
+            </button>
+          </div>
+        </div>
         <a href="admin.html" class="admin-pill-link" title="Open Store Admin Panel (Alt + A)">
           <span class="material-symbols-outlined" style="font-size:15px;">lock</span>
           <span class="hide-sm">Admin</span>
@@ -519,7 +547,7 @@
         <div class="explorer-chips" id="catalogFilterChips"></div>
         <div class="product-grid-4" id="catalogGrid"></div>
         <p id="catalogEmptyState" style="display:none;text-align:center;color:var(--text-muted);padding:32px 0;">
-          No products match your filter. Try clearing the search or choosing another category.
+          Catalog is currently empty. Tell us which products to add or open the Admin Panel to add your items.
         </p>
       </div>
     </section>
@@ -644,7 +672,7 @@
           <li><a href="#top"><span class="text-primary">&bull;</span> Home</a></li>
           <li><a href="#shop-all">&bull; Shop All</a></li>
           <li><a href="#prebuilts">&bull; Prebuilt PCs</a></li>
-          <li><a href="#services">&bull; Expert Services</a></li>
+          <li><a href="#" id="footerMyOrdersLink">&bull; My Orders / Track</a></li>
         </ul>
       </div>
 
@@ -828,6 +856,7 @@
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
   <script src="catalog-data.js"></script>
+  <script type="module" src="firebase-config.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

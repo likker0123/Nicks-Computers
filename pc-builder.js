@@ -446,5 +446,10 @@
     }
   });
 
+  window.addEventListener("nicks:products-synced", (e) => {
+    allProducts = (e.detail && Array.isArray(e.detail.products)) ? e.detail.products : window.nicksLoadProducts();
+    renderAll();
+  });
+
   renderAll();
 })();
