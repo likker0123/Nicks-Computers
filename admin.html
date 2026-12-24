@@ -139,11 +139,17 @@
           <button id="openAddModalBtn" class="button button-primary">
             <span>➕</span> Add New Product
           </button>
+          <button id="openBulkAddBtn" class="button button-secondary" style="border-color:rgba(155,92,255,0.45);background:rgba(155,92,255,0.14);">
+            <span>📦</span> Bulk Add Products
+          </button>
           <button id="openBulkPriceBtn" class="button button-secondary">
             <span>⚡</span> Bulk Price Increase / Decrease
           </button>
           <a href="#adminServicesSection" class="button button-secondary" style="text-decoration:none;">
             <span>🛠️</span> Service Charges
+          </a>
+          <a href="#adminCategoriesSection" class="button button-secondary" style="text-decoration:none;">
+            <span>🖼️</span> Category Images
           </a>
         </div>
 
@@ -228,6 +234,24 @@
 
         <div id="adminServiceList" class="admin-product-list">
           <!-- Dynamically populated service charge rows -->
+        </div>
+      </section>
+
+      <!-- Shop by Category Images Controller -->
+      <section class="admin-products-section" id="adminCategoriesSection" style="margin-top: 28px;">
+        <div class="section-title-row" style="flex-wrap:wrap;gap:12px;">
+          <div>
+            <h3>🖼️ Shop by Category Images &amp; Cards</h3>
+            <small style="color:var(--admin-muted);font-size:12px;">Upload or update images for Processors, Graphics Cards, Motherboards, RAM, &amp; all storefront category cards.</small>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span id="categoryCountBadge" class="count-badge">0 categories</span>
+            <button type="button" id="resetCategoriesBtn" class="button button-secondary button-sm btn-danger-soft">↺ Reset Category Images</button>
+          </div>
+        </div>
+
+        <div id="adminCategoryList" class="admin-product-list">
+          <!-- Dynamically populated category image rows -->
         </div>
       </section>
 
@@ -576,6 +600,159 @@
             <button type="submit" class="button button-primary">Save Service ✦</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: EDIT CATEGORY IMAGE & CARD DETAILS
+       ========================================== -->
+  <div id="categoryModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="categoryModalTitle">Edit Category Image</h3>
+        <button type="button" class="modal-close-btn" id="closeCategoryModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <form id="categoryForm">
+          <input type="hidden" id="editCategoryId" value="">
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label for="formCatTitle">Category Title *</label>
+              <input type="text" id="formCatTitle" required>
+            </div>
+            <div class="form-group flex-1">
+              <label for="formCatTag">Top Tag</label>
+              <input type="text" id="formCatTag" placeholder="e.g. CPU DEALS">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="formCatSubtitle">Subtitle</label>
+            <input type="text" id="formCatSubtitle" placeholder="e.g. Intel Core &amp; AMD Ryzen">
+          </div>
+
+          <div class="form-group">
+            <label for="formCatImageUrl">Category Image URL / Path (or upload below)</label>
+            <input type="text" id="formCatImageUrl" placeholder="assets/cat-cpu.jpg or https://..." required>
+          </div>
+
+          <div class="form-group">
+            <label>Upload New Category Image</label>
+            <input type="file" id="formCatImageFile" accept="image/*" style="display: none;">
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#0a0a0f;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:12px;">
+              <img id="catModalPreviewImg" src="" alt="Category preview" style="width:72px;height:72px;object-fit:cover;border-radius:8px;background:#111;">
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <button type="button" class="button button-secondary button-sm" id="catUploadFileBtn">📷 Choose Image from Device</button>
+                <small style="color:var(--admin-muted);font-size:11px;">Supports PNG, JPG, WEBP — automatically compressed for fast load &amp; Firebase sync.</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-form-actions">
+            <button type="button" class="button button-secondary" id="cancelCategoryBtn">Cancel</button>
+            <button type="submit" class="button button-primary">Save Category ✦</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: BULK ADD MULTIPLE PRODUCTS
+       ========================================== -->
+  <div id="bulkAddModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3>📦 Bulk Add Multiple Products</h3>
+          <small style="color:var(--admin-muted);font-size:12px;">Add dozens of products at once via spreadsheet grid, multiple photo upload, or Excel/CSV paste.</small>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeBulkAddModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="bulk-tabs">
+          <button type="button" class="bulk-tab-btn active" id="tabBulkGridBtn">📝 Quick Grid + Multi-Photo</button>
+          <button type="button" class="bulk-tab-btn" id="tabBulkPasteBtn">📋 Paste List / Import CSV</button>
+        </div>
+
+        <!-- TAB 1: QUICK MULTI-ROW GRID -->
+        <div id="bulkGridPanel">
+          <div class="bulk-grid-toolbar">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input type="file" id="bulkMultiPhotoInput" accept="image/*" multiple style="display:none;">
+              <button type="button" class="button button-primary button-sm" id="bulkMultiPhotoBtn">🖼️ Upload Multiple Photos (Auto-Rows)</button>
+              <button type="button" class="button button-secondary button-sm" id="bulkAdd1RowBtn">+ 1 Row</button>
+              <button type="button" class="button button-secondary button-sm" id="bulkAdd5RowsBtn">+ 5 Rows</button>
+              <button type="button" class="button button-secondary button-sm" id="bulkAdd10RowsBtn">+ 10 Rows</button>
+              <button type="button" class="button button-secondary button-sm btn-danger-soft" id="bulkClearRowsBtn">Clear All</button>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <select id="bulkApplyCatSelect" class="bulk-mini-select" aria-label="Apply category to blank rows"></select>
+              <button type="button" class="button button-secondary button-sm" id="bulkApplyCatBtn">Apply Category to Blank Rows</button>
+            </div>
+          </div>
+
+          <div class="bulk-grid-wrap">
+            <table class="bulk-grid-table">
+              <thead>
+                <tr>
+                  <th style="width:36px;">#</th>
+                  <th style="width:120px;">Photo</th>
+                  <th style="min-width:210px;">Product Name *</th>
+                  <th style="min-width:170px;">Category *</th>
+                  <th style="width:130px;">Price *</th>
+                  <th style="width:130px;">Badge</th>
+                  <th style="min-width:180px;">Specs / Notes</th>
+                  <th style="width:40px;"></th>
+                </tr>
+              </thead>
+              <tbody id="bulkGridBody"></tbody>
+            </table>
+          </div>
+
+          <div class="modal-form-actions" style="justify-content:space-between;align-items:center;margin-top:16px;">
+            <span id="bulkReadyCountText" style="font-size:12px;color:#c4a0ff;font-weight:600;">0 valid products ready</span>
+            <div style="display:flex;gap:10px;">
+              <button type="button" class="button button-secondary" id="cancelBulkAddBtn">Cancel</button>
+              <button type="button" class="button button-primary" id="saveBulkGridBtn">Save All Products ✦</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: PASTE / CSV IMPORTER -->
+        <div id="bulkPastePanel" style="display:none;">
+          <div class="bulk-grid-toolbar">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input type="file" id="bulkCsvFileInput" accept=".csv,.txt" style="display:none;">
+              <button type="button" class="button button-secondary button-sm" id="bulkUploadCsvBtn">📂 Upload .CSV File</button>
+              <button type="button" class="button button-secondary button-sm" id="downloadSampleCsvBtn">⬇️ Sample CSV</button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <label for="bulkPasteDefaultCat" style="font-size:11px;color:var(--admin-muted);">Default Category (if omitted):</label>
+              <select id="bulkPasteDefaultCat" class="bulk-mini-select"></select>
+            </div>
+          </div>
+
+          <p class="modal-intro" style="margin-bottom:10px;">
+            Paste lines separated by <code>|</code>, <code>Tab (Excel)</code>, or <code>CSV</code>:<br>
+            <code>Product Name | Category | Price | Badge | Specs | Image URL</code> (Category, Badge, Specs, Image are optional).
+          </p>
+
+          <div class="form-group">
+            <textarea id="bulkPasteTextarea" rows="10" placeholder="AMD Ryzen 5 5600X | Processors (CPU) | ₹12,499 | HOT 🔥 | 6 Cores 12 Threads AM4&#10;NVIDIA RTX 4060 8GB OC | Graphics Cards (GPU) | ₹28,999 | NEW ARRIVAL | Dual Fan GDDR6&#10;Corsair Vengeance 16GB DDR4 | RAM &amp; Memory | 3299&#10;Crucial P3 1TB NVMe | Storage (SSD/HDD) | 5499"></textarea>
+          </div>
+
+          <div class="modal-form-actions" style="justify-content:space-between;align-items:center;">
+            <span id="bulkPastePreviewCount" style="font-size:12px;color:#c4a0ff;font-weight:600;">0 lines detected</span>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="button button-secondary" id="loadPasteToGridBtn">Load into Grid (to Add Photos) →</button>
+              <button type="button" class="button button-primary" id="savePasteDirectBtn">Add All Products Now ✦</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

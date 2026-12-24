@@ -5,6 +5,7 @@
 
 const STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.storageKey) || "nicks_computers_products_v4";
 const SERVICES_STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.servicesStorageKey) || "nicks_computers_services_v1";
+const CATEGORIES_STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.categoriesStorageKey) || "nicks_computers_categories_v1";
 const PIN_STORAGE_KEY = "nicks_admin_pin_v2";
 const AUTH_STORAGE_KEY = "nicks_admin_auth_v2";
 const DEFAULT_PIN = "Ayush@9450";
@@ -23,12 +24,16 @@ const DEFAULT_PRODUCTS = (window.NICKS_DEFAULT_PRODUCTS && window.NICKS_DEFAULT_
 const DEFAULT_SERVICES = (window.NICKS_SERVICES && window.NICKS_SERVICES.length)
   ? window.NICKS_SERVICES
   : [];
+const DEFAULT_CATEGORIES = (window.NICKS_CATEGORIES && window.NICKS_CATEGORIES.length)
+  ? window.NICKS_CATEGORIES
+  : [];
 
 /* ==============================================================
    STATE MANAGEMENT
    ============================================================== */
 let products = [];
 let services = [];
+let categories = [];
 let activeCategory = "All";
 let searchQuery = "";
 let currentSort = "default";
@@ -427,6 +432,268 @@ serviceForm?.addEventListener("submit", (e) => {
     showToast(`Added service "${title}"!`, "success");
   }
   serviceModal.style.display = "none";
+});
+
+/* ==============================================================
+   SHOP BY CATEGORY IMAGE CONTROLLER
+   ============================================================== */
+function compressImageDataUrl(file, onReady) {
+  if (!file || !file.type || !file.type.startsWith("image/")) {
+    showToast("Please select a valid image file (PNG, JPG, WEBP)", "error");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 600;
+      let width = img.width;
+      let height = img.height;
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+      let dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      if (dataUrl.length > 460000) {
+        dataUrl = canvas.toDataURL("image/jpeg", 0.65);
+      }
+      onReady(dataUrl);
+    };
+    img.src = event.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function loadCategories() {
+  if (typeof window.nicksLoadCategories === "function") {
+    return window.nicksLoadCategories();
+  }
+  return DEFAULT_CATEGORIES.map(c => ({ ...c }));
+}
+
+let categoryCloudTimer = null;
+function syncCategoriesToFirebaseCloud(list) {
+  if (!window.NICKS_FIREBASE || typeof window.NICKS_FIREBASE.syncAllCategories !== "function") return;
+  if (categoryCloudTimer) clearTimeout(categoryCloudTimer);
+  categoryCloudTimer = setTimeout(async () => {
+    try {
+      await window.NICKS_FIREBASE.syncAllCategories(list);
+    } catch (err) {
+      handleCloudSyncError(err, "Category cloud save");
+    }
+  }, 300);
+}
+
+function saveCategories(newCategories, skipCloudSync = false) {
+  categories = newCategories;
+  localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(categories));
+  renderAdminCategories();
+  if (!skipCloudSync) {
+    syncCategoriesToFirebaseCloud(categories);
+  }
+}
+
+function updateCategoryImageValue(catId, newImgVal) {
+  const idx = categories.findIndex(c => c.id === catId);
+  const cleanImg = (newImgVal || "").trim();
+  if (idx === -1 || !cleanImg) return;
+  categories[idx].image = cleanImg;
+  saveCategories([...categories]);
+  showToast(`Updated "${categories[idx].title}" image!`, "success");
+}
+
+function renderAdminCategories() {
+  const listEl = document.getElementById("adminCategoryList");
+  const countBadge = document.getElementById("categoryCountBadge");
+  if (!listEl) return;
+  if (countBadge) countBadge.textContent = `${categories.length} categor${categories.length === 1 ? "y" : "ies"}`;
+  listEl.replaceChildren();
+
+  categories.forEach(cat => {
+    const row = document.createElement("article");
+    row.className = "admin-product-row";
+    row.setAttribute("data-category-id", cat.id);
+
+    const thumb = document.createElement("div");
+    thumb.className = "row-thumb";
+    const img = document.createElement("img");
+    img.src = cat.image || "assets/cat-cpu.jpg";
+    img.alt = cat.title;
+    img.onerror = () => { img.src = "assets/cat-cpu.jpg"; };
+    thumb.appendChild(img);
+
+    const info = document.createElement("div");
+    info.className = "row-info";
+    info.innerHTML = `
+      <div class="row-badge-cat">
+        <span class="row-cat">${cat.tag || "CATEGORY"}</span>
+        <span class="row-badge">${cat.id}</span>
+      </div>
+      <h4 class="row-name">${cat.title}</h4>
+      <p class="row-desc">${cat.subtitle || ""}</p>
+    `;
+
+    const imgControl = document.createElement("div");
+    imgControl.className = "row-price-controller";
+    imgControl.style.gap = "8px";
+
+    const urlRow = document.createElement("div");
+    urlRow.style.display = "flex";
+    urlRow.style.gap = "6px";
+    urlRow.style.alignItems = "center";
+
+    const urlInput = document.createElement("input");
+    urlInput.type = "text";
+    urlInput.value = cat.image || "";
+    urlInput.placeholder = "assets/cat-cpu.jpg or https://...";
+    urlInput.setAttribute("aria-label", `Image URL for ${cat.title}`);
+    urlInput.style.cssText = "background:#0a0a0f;border:1px solid rgba(255,255,255,0.12);color:#fff;padding:7px 10px;border-radius:8px;font-size:12px;width:190px;";
+    urlInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        updateCategoryImageValue(cat.id, urlInput.value);
+      }
+    });
+
+    const applyBtn = document.createElement("button");
+    applyBtn.type = "button";
+    applyBtn.className = "chip-stepper-btn";
+    applyBtn.textContent = "Save URL";
+    applyBtn.addEventListener("click", () => updateCategoryImageValue(cat.id, urlInput.value));
+
+    urlRow.append(urlInput, applyBtn);
+
+    const quickRow = document.createElement("div");
+    quickRow.className = "row-quick-chips";
+
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = "image/*";
+    fileInput.style.display = "none";
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files && fileInput.files[0]) {
+        compressImageDataUrl(fileInput.files[0], (dataUrl) => {
+          updateCategoryImageValue(cat.id, dataUrl);
+        });
+      }
+    });
+
+    const uploadBtn = document.createElement("button");
+    uploadBtn.type = "button";
+    uploadBtn.className = "chip-stepper-btn";
+    uploadBtn.textContent = "📷 Upload Image";
+    uploadBtn.addEventListener("click", () => fileInput.click());
+
+    quickRow.append(fileInput, uploadBtn);
+    imgControl.append(urlRow, quickRow);
+
+    const actions = document.createElement("div");
+    actions.className = "row-actions";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn-icon";
+    editBtn.title = "Edit category card & image";
+    editBtn.textContent = "✏️";
+    editBtn.addEventListener("click", () => openEditCategoryModal(cat.id));
+
+    const resetOneBtn = document.createElement("button");
+    resetOneBtn.type = "button";
+    resetOneBtn.className = "btn-icon";
+    resetOneBtn.title = "Restore default image";
+    resetOneBtn.textContent = "↺";
+    resetOneBtn.addEventListener("click", () => {
+      const def = DEFAULT_CATEGORIES.find(d => d.id === cat.id);
+      if (def) {
+        const idx = categories.findIndex(c => c.id === cat.id);
+        categories[idx] = { ...def };
+        saveCategories([...categories]);
+        showToast(`Restored default image for "${def.title}"`, "success");
+      }
+    });
+
+    actions.append(editBtn, resetOneBtn);
+    row.append(thumb, info, imgControl, actions);
+    listEl.appendChild(row);
+  });
+}
+
+const categoryModal = document.getElementById("categoryModal");
+const categoryForm = document.getElementById("categoryForm");
+const editCategoryId = document.getElementById("editCategoryId");
+const formCatTitle = document.getElementById("formCatTitle");
+const formCatTag = document.getElementById("formCatTag");
+const formCatSubtitle = document.getElementById("formCatSubtitle");
+const formCatImageUrl = document.getElementById("formCatImageUrl");
+const formCatImageFile = document.getElementById("formCatImageFile");
+const catModalPreviewImg = document.getElementById("catModalPreviewImg");
+
+function openEditCategoryModal(catId) {
+  const cat = categories.find(c => c.id === catId);
+  if (!cat || !categoryModal) return;
+  document.getElementById("categoryModalTitle").textContent = `Edit "${cat.title}" Card`;
+  editCategoryId.value = cat.id;
+  formCatTitle.value = cat.title || "";
+  formCatTag.value = cat.tag || "";
+  formCatSubtitle.value = cat.subtitle || "";
+  formCatImageUrl.value = cat.image || "";
+  catModalPreviewImg.src = cat.image || "assets/cat-cpu.jpg";
+  categoryModal.style.display = "flex";
+}
+
+formCatImageUrl?.addEventListener("input", () => {
+  const v = formCatImageUrl.value.trim();
+  if (v) catModalPreviewImg.src = v;
+});
+document.getElementById("catUploadFileBtn")?.addEventListener("click", () => formCatImageFile?.click());
+formCatImageFile?.addEventListener("change", () => {
+  if (formCatImageFile.files && formCatImageFile.files[0]) {
+    compressImageDataUrl(formCatImageFile.files[0], (dataUrl) => {
+      formCatImageUrl.value = dataUrl;
+      catModalPreviewImg.src = dataUrl;
+      showToast("Category image ready — click Save Category!", "info");
+    });
+  }
+});
+document.getElementById("closeCategoryModal")?.addEventListener("click", () => { categoryModal.style.display = "none"; });
+document.getElementById("cancelCategoryBtn")?.addEventListener("click", () => { categoryModal.style.display = "none"; });
+categoryModal?.addEventListener("click", (e) => {
+  if (e.target === categoryModal) categoryModal.style.display = "none";
+});
+document.getElementById("resetCategoriesBtn")?.addEventListener("click", () => {
+  if (!confirm("Restore default images & titles for all 17 categories?")) return;
+  saveCategories(DEFAULT_CATEGORIES.map(c => ({ ...c })));
+  showToast("Restored default Category Images", "success");
+});
+
+categoryForm?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const id = editCategoryId.value.trim();
+  const idx = categories.findIndex(c => c.id === id);
+  if (idx === -1) return;
+  const title = formCatTitle.value.trim();
+  const image = formCatImageUrl.value.trim();
+  if (!title || !image) return showToast("Category title and image are required.", "error");
+  categories[idx] = {
+    ...categories[idx],
+    title,
+    tag: formCatTag.value.trim(),
+    subtitle: formCatSubtitle.value.trim(),
+    image
+  };
+  saveCategories([...categories]);
+  categoryModal.style.display = "none";
+  showToast(`Saved "${title}" category image!`, "success");
 });
 
 /* ==============================================================
@@ -1362,6 +1629,10 @@ window.addEventListener("storage", (e) => {
     services = loadServices();
     renderAdminServices();
   }
+  if (e.key === CATEGORIES_STORAGE_KEY) {
+    categories = loadCategories();
+    renderAdminCategories();
+  }
 });
 
 // Listen to live Firebase Firestore sync & status
@@ -1378,6 +1649,13 @@ window.addEventListener("nicks:services-synced", (e) => {
   if (e.detail && Array.isArray(e.detail.services)) {
     services = e.detail.services;
     renderAdminServices();
+  }
+});
+
+window.addEventListener("nicks:categories-synced", (e) => {
+  if (e.detail && Array.isArray(e.detail.categories)) {
+    categories = e.detail.categories;
+    renderAdminCategories();
   }
 });
 
@@ -1462,12 +1740,475 @@ function wireFirebaseAuthWatcher() {
 wireFirebaseAuthWatcher();
 
 /* ==============================================================
+   BULK ADD MULTIPLE PRODUCTS (GRID + MULTI-PHOTO + CSV PASTE)
+   ============================================================== */
+const bulkAddModal = document.getElementById("bulkAddModal");
+const bulkGridBody = document.getElementById("bulkGridBody");
+const bulkReadyCountText = document.getElementById("bulkReadyCountText");
+const bulkApplyCatSelect = document.getElementById("bulkApplyCatSelect");
+const bulkPasteDefaultCat = document.getElementById("bulkPasteDefaultCat");
+const bulkPasteTextarea = document.getElementById("bulkPasteTextarea");
+const bulkPastePreviewCount = document.getElementById("bulkPastePreviewCount");
+const tabBulkGridBtn = document.getElementById("tabBulkGridBtn");
+const tabBulkPasteBtn = document.getElementById("tabBulkPasteBtn");
+const bulkGridPanel = document.getElementById("bulkGridPanel");
+const bulkPastePanel = document.getElementById("bulkPastePanel");
+
+const BULK_DEFAULT_CATEGORIES = [
+  "PCs & Builds",
+  "Processors (CPU)",
+  "Graphics Cards (GPU)",
+  "Motherboards",
+  "RAM & Memory",
+  "Storage (SSD/HDD)",
+  "Power Supplies (PSU)",
+  "Cabinets & Cases",
+  "Cooling Solutions",
+  "Accessories & Peripherals",
+  "Laptops",
+  "Gaming Monitors",
+  "Certified Used"
+];
+
+let bulkRows = [];
+
+function getBulkCategoryOptions() {
+  const set = new Set(BULK_DEFAULT_CATEGORIES);
+  products.forEach(p => { if (p.category && p.category.trim()) set.add(p.category.trim()); });
+  return Array.from(set);
+}
+
+function populateBulkCategoryDropdowns() {
+  const opts = getBulkCategoryOptions();
+  [bulkApplyCatSelect, bulkPasteDefaultCat].forEach(sel => {
+    if (!sel) return;
+    const prev = sel.value;
+    sel.replaceChildren();
+    opts.forEach(c => {
+      const o = document.createElement("option");
+      o.value = c;
+      o.textContent = c;
+      sel.appendChild(o);
+    });
+    if (prev && opts.includes(prev)) sel.value = prev;
+  });
+}
+
+function makeEmptyBulkRow(overrides = {}) {
+  return {
+    name: "",
+    category: "",
+    price: "",
+    badge: "NEW ARRIVAL",
+    description: "",
+    symbol: "🖥️",
+    ...overrides
+  };
+}
+
+function formatBulkPrice(raw) {
+  const clean = (raw || "").trim();
+  if (!clean) return "Ask for price";
+  if (/^\d+$/.test(clean)) {
+    return formatCurrency(parseInt(clean, 10));
+  }
+  return clean;
+}
+
+function createUniqueProductId(name, indexOffset = 0) {
+  const slug = String(name || "item").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "item";
+  const rand = Math.random().toString(36).slice(2, 6);
+  return `${slug}-${Date.now().toString(36)}-${indexOffset}${rand}`;
+}
+
+function updateBulkReadyCount() {
+  if (!bulkReadyCountText) return;
+  const ready = bulkRows.filter(r => r.name.trim() && r.category.trim()).length;
+  bulkReadyCountText.textContent = `${ready} valid product${ready === 1 ? "" : "s"} ready`;
+  const saveBtn = document.getElementById("saveBulkGridBtn");
+  if (saveBtn) saveBtn.textContent = ready ? `Save ${ready} Product${ready === 1 ? "" : "s"} ✦` : "Save All Products ✦";
+}
+
+function renderBulkGrid() {
+  if (!bulkGridBody) return;
+  const catOpts = getBulkCategoryOptions();
+  bulkGridBody.replaceChildren();
+
+  bulkRows.forEach((rowData, idx) => {
+    const tr = document.createElement("tr");
+
+    // #
+    const tdNum = document.createElement("td");
+    tdNum.textContent = String(idx + 1);
+    tdNum.style.color = "#8c889f";
+    tdNum.style.textAlign = "center";
+
+    // Photo cell
+    const tdPhoto = document.createElement("td");
+    const photoWrap = document.createElement("div");
+    photoWrap.className = "bulk-photo-cell";
+
+    const thumb = document.createElement("div");
+    thumb.className = "bulk-row-thumb";
+    const sym = (rowData.symbol || "🖥️").trim();
+    if (sym.startsWith("data:") || sym.startsWith("http") || sym.startsWith("assets/") || sym.startsWith("images/")) {
+      const img = document.createElement("img");
+      img.src = sym;
+      img.alt = "Photo";
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = sym;
+    }
+
+    const fileIn = document.createElement("input");
+    fileIn.type = "file";
+    fileIn.accept = "image/*";
+    fileIn.style.display = "none";
+    fileIn.addEventListener("change", () => {
+      if (fileIn.files && fileIn.files[0]) {
+        compressImageDataUrl(fileIn.files[0], (dataUrl) => {
+          bulkRows[idx].symbol = dataUrl;
+          renderBulkGrid();
+        });
+      }
+    });
+
+    const camBtn = document.createElement("button");
+    camBtn.type = "button";
+    camBtn.className = "chip-btn";
+    camBtn.textContent = "📷";
+    camBtn.title = "Upload product image";
+    camBtn.addEventListener("click", () => fileIn.click());
+
+    photoWrap.append(thumb, fileIn, camBtn);
+    tdPhoto.appendChild(photoWrap);
+
+    // Name
+    const tdName = document.createElement("td");
+    const nameIn = document.createElement("input");
+    nameIn.type = "text";
+    nameIn.value = rowData.name;
+    nameIn.placeholder = "e.g. RTX 4060 8GB OC";
+    nameIn.addEventListener("input", () => {
+      bulkRows[idx].name = nameIn.value;
+      updateBulkReadyCount();
+    });
+    tdName.appendChild(nameIn);
+
+    // Category
+    const tdCat = document.createElement("td");
+    const catSel = document.createElement("select");
+    const blankOpt = document.createElement("option");
+    blankOpt.value = "";
+    blankOpt.textContent = "-- Select Category --";
+    catSel.appendChild(blankOpt);
+    catOpts.forEach(c => {
+      const o = document.createElement("option");
+      o.value = c;
+      o.textContent = c;
+      catSel.appendChild(o);
+    });
+    if (rowData.category && !catOpts.includes(rowData.category)) {
+      const customO = document.createElement("option");
+      customO.value = rowData.category;
+      customO.textContent = rowData.category;
+      catSel.appendChild(customO);
+    }
+    catSel.value = rowData.category || "";
+    catSel.addEventListener("change", () => {
+      bulkRows[idx].category = catSel.value;
+      updateBulkReadyCount();
+    });
+    tdCat.appendChild(catSel);
+
+    // Price
+    const tdPrice = document.createElement("td");
+    const priceIn = document.createElement("input");
+    priceIn.type = "text";
+    priceIn.value = rowData.price;
+    priceIn.placeholder = "₹14,999 or 14999";
+    priceIn.addEventListener("input", () => {
+      bulkRows[idx].price = priceIn.value;
+    });
+    tdPrice.appendChild(priceIn);
+
+    // Badge
+    const tdBadge = document.createElement("td");
+    const badgeIn = document.createElement("input");
+    badgeIn.type = "text";
+    badgeIn.value = rowData.badge;
+    badgeIn.placeholder = "NEW ARRIVAL";
+    badgeIn.addEventListener("input", () => {
+      bulkRows[idx].badge = badgeIn.value;
+    });
+    tdBadge.appendChild(badgeIn);
+
+    // Description
+    const tdDesc = document.createElement("td");
+    const descIn = document.createElement("input");
+    descIn.type = "text";
+    descIn.value = rowData.description;
+    descIn.placeholder = "Key specs / warranty...";
+    descIn.addEventListener("input", () => {
+      bulkRows[idx].description = descIn.value;
+    });
+    tdDesc.appendChild(descIn);
+
+    // Remove row
+    const tdDel = document.createElement("td");
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "chip-btn";
+    delBtn.textContent = "✕";
+    delBtn.title = "Remove row";
+    delBtn.addEventListener("click", () => {
+      bulkRows.splice(idx, 1);
+      if (!bulkRows.length) bulkRows.push(makeEmptyBulkRow());
+      renderBulkGrid();
+    });
+    tdDel.appendChild(delBtn);
+
+    tr.append(tdNum, tdPhoto, tdName, tdCat, tdPrice, tdBadge, tdDesc, tdDel);
+    bulkGridBody.appendChild(tr);
+  });
+
+  updateBulkReadyCount();
+}
+
+function splitCsvLine(line, delimiter) {
+  if (delimiter !== ",") return line.split(delimiter).map(s => s.trim());
+  const out = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === "," && !inQuotes) {
+      out.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function parseBulkTextLines(rawText, defaultCat) {
+  const lines = String(rawText || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const parsed = [];
+  lines.forEach((line, idx) => {
+    const delimiter = line.includes("|") ? "|" : line.includes("\t") ? "\t" : line.includes(";") ? ";" : ",";
+    const cols = splitCsvLine(line, delimiter);
+    if (idx === 0 && /^name|product/i.test(cols[0]) && (/category/i.test(cols[1] || "") || /price/i.test(cols[1] || "") || /price/i.test(cols[2] || ""))) {
+      return; // Skip CSV header row
+    }
+    const name = (cols[0] || "").trim();
+    if (!name) return;
+
+    let category = defaultCat || "PCs & Builds";
+    let price = "";
+    let badge = "NEW ARRIVAL";
+    let description = "";
+    let symbol = "🖥️";
+
+    // Handle 2-column format: Name | Price
+    if (cols.length === 2) {
+      price = cols[1];
+    } else {
+      category = (cols[1] || "").trim() || category;
+      price = (cols[2] || "").trim();
+      badge = (cols[3] || "").trim() || "NEW ARRIVAL";
+      description = (cols[4] || "").trim();
+      symbol = (cols[5] || "").trim() || "🖥️";
+    }
+
+    parsed.push(makeEmptyBulkRow({ name, category, price, badge, description, symbol }));
+  });
+  return parsed;
+}
+
+function switchBulkTab(mode) {
+  const isGrid = mode === "grid";
+  tabBulkGridBtn?.classList.toggle("active", isGrid);
+  tabBulkPasteBtn?.classList.toggle("active", !isGrid);
+  if (bulkGridPanel) bulkGridPanel.style.display = isGrid ? "block" : "none";
+  if (bulkPastePanel) bulkPastePanel.style.display = isGrid ? "none" : "block";
+}
+
+function openBulkAddModal() {
+  populateBulkCategoryDropdowns();
+  if (!bulkRows.length) {
+    bulkRows = Array.from({ length: 5 }, () => makeEmptyBulkRow());
+  }
+  switchBulkTab("grid");
+  renderBulkGrid();
+  if (bulkAddModal) bulkAddModal.style.display = "flex";
+}
+
+function commitBulkRows(rowsToSave) {
+  const validRows = rowsToSave.filter(r => r.name.trim() && r.category.trim());
+  if (!validRows.length) {
+    showToast("Please enter at least one product with Name and Category.", "error");
+    return false;
+  }
+  const createdProducts = validRows.map((r, i) => ({
+    id: createUniqueProductId(r.name, i),
+    name: r.name.trim(),
+    category: r.category.trim(),
+    price: formatBulkPrice(r.price),
+    badge: (r.badge || "NEW ARRIVAL").trim(),
+    description: (r.description || "").trim(),
+    symbol: (r.symbol || "🖥️").trim()
+  }));
+  saveProducts([...createdProducts, ...products]);
+  showToast(`Added ${createdProducts.length} product${createdProducts.length === 1 ? "" : "s"} at once!`, "success");
+  return true;
+}
+
+document.getElementById("openBulkAddBtn")?.addEventListener("click", openBulkAddModal);
+document.getElementById("closeBulkAddModal")?.addEventListener("click", () => { if (bulkAddModal) bulkAddModal.style.display = "none"; });
+document.getElementById("cancelBulkAddBtn")?.addEventListener("click", () => { if (bulkAddModal) bulkAddModal.style.display = "none"; });
+bulkAddModal?.addEventListener("click", (e) => { if (e.target === bulkAddModal) bulkAddModal.style.display = "none"; });
+
+tabBulkGridBtn?.addEventListener("click", () => switchBulkTab("grid"));
+tabBulkPasteBtn?.addEventListener("click", () => switchBulkTab("paste"));
+
+document.getElementById("bulkAdd1RowBtn")?.addEventListener("click", () => {
+  bulkRows.push(makeEmptyBulkRow());
+  renderBulkGrid();
+});
+document.getElementById("bulkAdd5RowsBtn")?.addEventListener("click", () => {
+  for (let i = 0; i < 5; i++) bulkRows.push(makeEmptyBulkRow());
+  renderBulkGrid();
+});
+document.getElementById("bulkAdd10RowsBtn")?.addEventListener("click", () => {
+  for (let i = 0; i < 10; i++) bulkRows.push(makeEmptyBulkRow());
+  renderBulkGrid();
+});
+document.getElementById("bulkClearRowsBtn")?.addEventListener("click", () => {
+  bulkRows = Array.from({ length: 5 }, () => makeEmptyBulkRow());
+  renderBulkGrid();
+});
+document.getElementById("bulkApplyCatBtn")?.addEventListener("click", () => {
+  const chosen = bulkApplyCatSelect?.value || "";
+  if (!chosen) return;
+  let updated = 0;
+  bulkRows.forEach(r => {
+    if (!r.category) {
+      r.category = chosen;
+      updated++;
+    }
+  });
+  renderBulkGrid();
+  showToast(updated ? `Applied "${chosen}" to ${updated} rows` : "All rows already have a category", "info");
+});
+
+const bulkMultiPhotoInput = document.getElementById("bulkMultiPhotoInput");
+document.getElementById("bulkMultiPhotoBtn")?.addEventListener("click", () => bulkMultiPhotoInput?.click());
+bulkMultiPhotoInput?.addEventListener("change", () => {
+  const files = Array.from(bulkMultiPhotoInput.files || []);
+  if (!files.length) return;
+  const defaultCat = bulkApplyCatSelect?.value || "";
+  // Drop untouched trailing empty rows if user uploaded photos right after opening modal
+  bulkRows = bulkRows.filter(r => r.name.trim() || r.price.trim() || (r.symbol && r.symbol !== "🖥️"));
+  let remaining = files.length;
+  files.forEach(file => {
+    const cleanTitle = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+    compressImageDataUrl(file, (dataUrl) => {
+      bulkRows.push(makeEmptyBulkRow({
+        name: cleanTitle,
+        category: defaultCat,
+        symbol: dataUrl
+      }));
+      remaining--;
+      if (remaining === 0) {
+        renderBulkGrid();
+        showToast(`Loaded ${files.length} photo rows! Enter prices and click Save.`, "success");
+      }
+    });
+  });
+  bulkMultiPhotoInput.value = "";
+});
+
+document.getElementById("saveBulkGridBtn")?.addEventListener("click", () => {
+  if (commitBulkRows(bulkRows)) {
+    bulkRows = [];
+    if (bulkAddModal) bulkAddModal.style.display = "none";
+  }
+});
+
+bulkPasteTextarea?.addEventListener("input", () => {
+  const parsed = parseBulkTextLines(bulkPasteTextarea.value, bulkPasteDefaultCat?.value);
+  if (bulkPastePreviewCount) {
+    bulkPastePreviewCount.textContent = `${parsed.length} product line${parsed.length === 1 ? "" : "s"} detected`;
+  }
+});
+
+const bulkCsvFileInput = document.getElementById("bulkCsvFileInput");
+document.getElementById("bulkUploadCsvBtn")?.addEventListener("click", () => bulkCsvFileInput?.click());
+bulkCsvFileInput?.addEventListener("change", () => {
+  const file = bulkCsvFileInput.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    if (bulkPasteTextarea) {
+      bulkPasteTextarea.value = String(ev.target?.result || "");
+      bulkPasteTextarea.dispatchEvent(new Event("input"));
+      showToast(`Loaded "${file.name}"!`, "success");
+    }
+  };
+  reader.readAsText(file);
+  bulkCsvFileInput.value = "";
+});
+
+document.getElementById("downloadSampleCsvBtn")?.addEventListener("click", () => {
+  const csv = [
+    "Name,Category,Price,Badge,Description,Image",
+    '"AMD Ryzen 5 5600X","Processors (CPU)","₹12,499","HOT 🔥","6 Cores 12 Threads AM4 Processor",""',
+    '"NVIDIA RTX 4060 8GB OC","Graphics Cards (GPU)","₹28,999","NEW ARRIVAL","8GB GDDR6 Dual Fan Graphics Card",""',
+    '"Corsair Vengeance 16GB DDR4","RAM & Memory","₹3,299","BESTSELLER","16GB 3200MHz CL16 Desktop RAM",""'
+  ].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "nicks-bulk-products-template.csv";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById("loadPasteToGridBtn")?.addEventListener("click", () => {
+  const parsed = parseBulkTextLines(bulkPasteTextarea?.value || "", bulkPasteDefaultCat?.value);
+  if (!parsed.length) return showToast("Paste at least one product line first.", "error");
+  bulkRows = parsed;
+  switchBulkTab("grid");
+  renderBulkGrid();
+  showToast(`Loaded ${parsed.length} rows into Grid — attach photos & click Save!`, "info");
+});
+
+document.getElementById("savePasteDirectBtn")?.addEventListener("click", () => {
+  const parsed = parseBulkTextLines(bulkPasteTextarea?.value || "", bulkPasteDefaultCat?.value);
+  if (commitBulkRows(parsed)) {
+    if (bulkPasteTextarea) bulkPasteTextarea.value = "";
+    if (bulkPastePreviewCount) bulkPastePreviewCount.textContent = "0 lines detected";
+    if (bulkAddModal) bulkAddModal.style.display = "none";
+  }
+});
+
+/* ==============================================================
    INITIALIZATION
    ============================================================== */
 checkAuth();
 products = loadProducts();
 services = loadServices();
+categories = loadCategories();
 updateMetrics();
 updateCategoryDropdowns();
 renderAdminProducts();
 renderAdminServices();
+renderAdminCategories();

@@ -52,6 +52,14 @@ isAnalyticsSupported()
 
 const STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.storageKey) || "nicks_computers_products_v4";
 const SERVICES_STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.servicesStorageKey) || "nicks_computers_services_v1";
+const CATEGORIES_STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.categoriesStorageKey) || "nicks_computers_categories_v1";
+
+function dispatchCategoriesUpdated(categories) {
+  try {
+    localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(categories));
+  } catch (e) {}
+  window.dispatchEvent(new CustomEvent("nicks:categories-synced", { detail: { categories } }));
+}
 
 function dispatchServicesUpdated(services) {
   try {
@@ -123,16 +131,16 @@ async function syncAllProducts(productsList) {
   const colRef = collection(db, "products");
   const existingSnap = await getDocs(colRef);
   const existingCreatedAt = new Map();
-  const batch = writeBatch(db);
   const nextIds = new Set(productsList.map((p) => p.id));
 
+  const ops = [];
   existingSnap.forEach((docSnap) => {
     const data = docSnap.data();
     if (data && data.createdAt !== undefined) {
       existingCreatedAt.set(docSnap.id, data.createdAt);
     }
     if (!nextIds.has(docSnap.id)) {
-      batch.delete(docSnap.ref);
+      ops.push({ type: "delete", ref: docSnap.ref });
     }
   });
 
@@ -141,14 +149,25 @@ async function syncAllProducts(productsList) {
     const preservedCreatedAt = existingCreatedAt.has(p.id)
       ? existingCreatedAt.get(p.id)
       : (p.createdAt !== undefined ? p.createdAt : (now - idx));
-    batch.set(doc(db, "products", p.id), {
-      ...p,
-      updatedAt: now - idx,
-      createdAt: preservedCreatedAt
+    ops.push({
+      type: "set",
+      ref: doc(db, "products", p.id),
+      data: {
+        ...p,
+        updatedAt: now - idx,
+        createdAt: preservedCreatedAt
+      }
     });
   });
 
-  await batch.commit();
+  for (let i = 0; i < ops.length; i += 400) {
+    const batch = writeBatch(db);
+    ops.slice(i, i + 400).forEach((op) => {
+      if (op.type === "delete") batch.delete(op.ref);
+      else batch.set(op.ref, op.data);
+    });
+    await batch.commit();
+  }
   return true;
 }
 
@@ -204,6 +223,74 @@ async function syncAllServices(servicesList) {
       : (cleanService.createdAt !== undefined ? cleanService.createdAt : (now + idx));
     batch.set(doc(db, "services", s.id), {
       ...cleanService,
+      updatedAt: now,
+      createdAt: preservedCreatedAt
+    });
+  });
+
+  await batch.commit();
+  return true;
+}
+
+/* ==============================================================
+   FIRESTORE CATEGORIES SYNC
+   ============================================================== */
+let unsubscribeCategories = null;
+
+function subscribeCategories(onUpdate) {
+  if (unsubscribeCategories) unsubscribeCategories();
+  const colRef = collection(db, "categories");
+  unsubscribeCategories = onSnapshot(
+    colRef,
+    (snapshot) => {
+      if (snapshot.empty) return;
+      const defaults = window.NICKS_CATEGORIES || [];
+      const byId = new Map();
+      snapshot.forEach((docSnap) => {
+        byId.set(docSnap.id, { id: docSnap.id, ...docSnap.data() });
+      });
+      const merged = defaults.length
+        ? defaults.map(def => (byId.has(def.id) ? { ...def, ...byId.get(def.id) } : { ...def }))
+        : Array.from(byId.values());
+      dispatchCategoriesUpdated(merged);
+      if (typeof onUpdate === "function") onUpdate(merged);
+    },
+    (error) => {
+      console.warn("Firestore categories listener:", error.code || error.message);
+    }
+  );
+  return unsubscribeCategories;
+}
+
+async function syncAllCategories(categoriesList) {
+  const colRef = collection(db, "categories");
+  const existingSnap = await getDocs(colRef);
+  const existingCreatedAt = new Map();
+  const batch = writeBatch(db);
+  const nextIds = new Set(categoriesList.map((c) => c.id));
+
+  existingSnap.forEach((docSnap) => {
+    const data = docSnap.data();
+    if (data && data.createdAt !== undefined) {
+      existingCreatedAt.set(docSnap.id, data.createdAt);
+    }
+    if (!nextIds.has(docSnap.id)) {
+      batch.delete(docSnap.ref);
+    }
+  });
+
+  const now = Date.now();
+  categoriesList.forEach((c, idx) => {
+    const preservedCreatedAt = existingCreatedAt.has(c.id)
+      ? existingCreatedAt.get(c.id)
+      : (c.createdAt !== undefined ? c.createdAt : (now + idx));
+    batch.set(doc(db, "categories", c.id), {
+      id: c.id,
+      tag: c.tag || "",
+      title: c.title || c.id,
+      subtitle: c.subtitle || "",
+      icon: c.icon || "category",
+      image: c.image || "",
       updatedAt: now,
       createdAt: preservedCreatedAt
     });
@@ -316,6 +403,8 @@ window.NICKS_FIREBASE = {
   syncAllProducts,
   subscribeServices,
   syncAllServices,
+  subscribeCategories,
+  syncAllCategories,
   saveOrder,
   fetchOrders,
   saveAddress,
@@ -327,6 +416,7 @@ window.NICKS_FIREBASE = {
   listenAuth
 };
 
-// Auto-start real-time product & service sync on storefront & builder pages
+// Auto-start real-time product, service & category sync on storefront & builder pages
 subscribeProducts();
 subscribeServices();
+subscribeCategories();

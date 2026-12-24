@@ -19,6 +19,7 @@ window.NICKS_CONFIG = {
   googleClientId: "",
   storageKey: "nicks_computers_products_v4",
   servicesStorageKey: "nicks_computers_services_v1",
+  categoriesStorageKey: "nicks_computers_categories_v1",
   cartStorageKey: "nicks_computers_cart",
   wishlistStorageKey: "nicks_computers_wishlist",
   compareStorageKey: "nicks_computers_compare",
@@ -193,6 +194,26 @@ window.nicksLoadServices = function () {
     localStorage.setItem(window.NICKS_CONFIG.servicesStorageKey, JSON.stringify(window.NICKS_SERVICES));
   } catch (e) {}
   return [...window.NICKS_SERVICES];
+};
+
+window.nicksLoadCategories = function () {
+  const defaults = window.NICKS_CATEGORIES || [];
+  try {
+    const raw = localStorage.getItem(window.NICKS_CONFIG.categoriesStorageKey);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) {
+        const byId = new Map(parsed.map(c => [c.id, c]));
+        return defaults.map(def => {
+          const ov = byId.get(def.id);
+          return ov ? { ...def, ...ov } : { ...def };
+        });
+      }
+    }
+  } catch (e) {
+    console.warn("Categories load fallback:", e);
+  }
+  return defaults.map(c => ({ ...c }));
 };
 
 window.nicksParsePrice = function (priceStr) {

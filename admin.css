@@ -784,6 +784,133 @@ body.admin-body {
   max-width: 980px;
 }
 
+.modal-dialog.modal-xl {
+  max-width: 1180px;
+  width: 96vw;
+}
+
+.bulk-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--admin-border);
+  padding-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.bulk-tab-btn {
+  background: #14131d;
+  border: 1px solid var(--admin-border);
+  color: var(--admin-muted);
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.bulk-tab-btn.active {
+  background: rgba(155, 92, 255, 0.2);
+  border-color: var(--admin-purple-bright);
+  color: #fff;
+}
+
+.bulk-grid-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.bulk-mini-select {
+  background: #0c0b11;
+  border: 1px solid var(--admin-border);
+  color: #fff;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.bulk-grid-wrap {
+  max-height: 52vh;
+  overflow: auto;
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  background: #0c0b11;
+}
+
+.bulk-grid-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.bulk-grid-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #161522;
+  color: #c4a0ff;
+  text-align: left;
+  padding: 10px 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--admin-border);
+}
+
+.bulk-grid-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  vertical-align: middle;
+}
+
+.bulk-grid-table input,
+.bulk-grid-table select {
+  width: 100%;
+  background: #14131c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border-radius: 7px;
+  padding: 7px 8px;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.bulk-grid-table input:focus,
+.bulk-grid-table select:focus {
+  border-color: var(--admin-purple-bright);
+  outline: none;
+}
+
+.bulk-photo-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bulk-row-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  background: #1b1a26;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+.bulk-row-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .modal-header {
   padding: 20px 24px;
   border-bottom: 1px solid var(--admin-border);

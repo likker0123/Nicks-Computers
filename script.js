@@ -628,7 +628,8 @@
     const grid = document.getElementById("categoriesGrid");
     if (!grid) return;
     grid.replaceChildren();
-    window.NICKS_CATEGORIES.forEach(cat => {
+    const cats = typeof window.nicksLoadCategories === "function" ? window.nicksLoadCategories() : window.NICKS_CATEGORIES;
+    cats.forEach(cat => {
       const card = document.createElement("button");
       card.type = "button";
       card.className = "category-card";
@@ -2275,6 +2276,10 @@
       renderServices();
       showToast("Service charges updated!");
     }
+    if (e.key === CFG.categoriesStorageKey) {
+      renderCategories();
+      showToast("Category images updated!");
+    }
   });
 
   window.addEventListener("nicks:products-synced", () => {
@@ -2283,6 +2288,10 @@
 
   window.addEventListener("nicks:services-synced", () => {
     renderServices();
+  });
+
+  window.addEventListener("nicks:categories-synced", () => {
+    renderCategories();
   });
 
   window.addEventListener("keydown", (e) => {
