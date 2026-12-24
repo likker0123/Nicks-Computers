@@ -1059,6 +1059,7 @@ button, input, select, textarea {
   max-width: var(--max-width);
   margin: 0 auto;
   padding: 64px 24px;
+  scroll-margin-top: 94px;
 }
 
 .section-pill-heading {

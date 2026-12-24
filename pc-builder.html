@@ -45,6 +45,7 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
+      min-width: 0;
     }
     .builder-step {
       background: #0d0d11;
@@ -52,6 +53,8 @@
       border-radius: 14px;
       padding: 16px 20px;
       transition: all 0.2s;
+      min-width: 0;
+      overflow: hidden;
     }
     .builder-step.active-required {
       border-color: rgba(242, 13, 13, 0.55);
@@ -133,19 +136,32 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      min-width: 0;
+      overflow: hidden;
     }
     .picked-info {
       display: flex;
       align-items: center;
       gap: 12px;
       min-width: 0;
+      flex: 1;
     }
-    .picked-info img {
+    .picked-thumb-box {
       width: 44px;
       height: 44px;
       border-radius: 8px;
-      object-fit: cover;
+      background: #0a0a0d;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
       flex-shrink: 0;
+      font-size: 22px;
+    }
+    .picked-thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
     }
     .picked-name {
       font-size: 13px;
@@ -153,7 +169,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 410px;
+      max-width: 100%;
     }
     .picked-price {
       font-size: 12px;
@@ -177,6 +193,7 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+      min-width: 0;
     }
     .summary-row {
       display: flex;
@@ -239,6 +256,7 @@
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 14px;
       margin-top: 16px;
+      width: 100%;
     }
     .part-select-card {
       background: #0d0d11;
@@ -250,6 +268,53 @@
       gap: 8px;
       cursor: pointer;
       transition: all 0.18s;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .part-thumb-box {
+      width: 100%;
+      height: 130px;
+      border-radius: 8px;
+      background: #050507;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      font-size: 44px;
+    }
+    .part-thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      padding: 6px;
+      display: block;
+    }
+    .part-empty-box {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 36px 20px;
+      border: 1px dashed rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      background: #09090d;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .builder-toast-container {
+      top: 86px;
+      bottom: auto;
+      right: 20px;
+    }
+    .mobile-menu-btn {
+      display: none;
+    }
+    .builder-back-mobile {
+      display: none;
+    }
+    @media (max-width: 860px) {
+      .mobile-menu-btn { display: grid; }
     }
     .part-select-card:hover {
       border-color: var(--primary);
@@ -305,6 +370,12 @@
     }
     @media (max-width: 540px) {
       .part-modal-grid { grid-template-columns: 1fr; }
+      .site-header { padding: 8px 12px; gap: 8px; }
+      .site-header .brand { font-size: 13px; letter-spacing: 0.02em; gap: 7px; }
+      .site-header .brand-mark { width: 26px; height: 26px; font-size: 13px; }
+      .site-header .header-actions { gap: 6px; flex-shrink: 0; }
+      .builder-back-desktop { display: none; }
+      .builder-back-mobile { display: inline; }
     }
   </style>
 </head>
@@ -315,7 +386,7 @@
         <span class="brand-mark">N</span>
         <span>NICKS <span class="brand-accent">COMPUTERS</span></span>
       </a>
-      <nav class="main-nav">
+      <nav class="main-nav" id="builderMainNav">
         <a href="pc-builder.html" class="nav-highlight">Build PC</a>
         <a href="index.html#prebuilts">Prebuilts</a>
         <a href="index.html#services">Services</a>
@@ -324,7 +395,14 @@
         <a href="index.html#sell">Sell</a>
       </nav>
       <div class="header-actions">
-        <a href="index.html" class="btn btn-dark btn-sm">← Storefront</a>
+        <a href="index.html#shop-all" class="icon-circle-btn" id="builderCartBtn" aria-label="Store Cart" title="View Cart on Storefront">
+          <span class="material-symbols-outlined">shopping_cart</span>
+          <span class="badge-count" id="builderCartBadge" style="display:none;">0</span>
+        </a>
+        <a href="index.html" class="btn btn-dark btn-sm" id="builderBackBtn">← <span class="builder-back-desktop">Storefront</span><span class="builder-back-mobile">Store</span></a>
+        <button type="button" class="icon-circle-btn mobile-menu-btn" id="builderMobileMenuBtn" aria-label="Menu" aria-expanded="false">
+          <span class="material-symbols-outlined">menu</span>
+        </button>
       </div>
     </header>
   </div>
@@ -430,7 +508,7 @@
     </div>
   </div>
 
-  <div class="toast-container" id="toastContainer"></div>
+  <div class="toast-container builder-toast-container" id="toastContainer"></div>
 
   <script src="catalog-data.js"></script>
   <script type="module" src="firebase-config.js"></script>

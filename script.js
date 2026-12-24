@@ -648,6 +648,40 @@
     });
   }
 
+  const CATEGORY_ALIASES = {
+    cpu: ["cpu", "processor", "processors"],
+    gpu: ["gpu", "graphics card", "graphics cards"],
+    motherboard: ["motherboard", "motherboards", "mobo"],
+    ram: ["ram", "memory", "ram & memory", "memory (ram)"],
+    storage: ["storage", "ssd", "hdd", "nvme", "ssd & hdd"],
+    psu: ["psu", "power supply", "power supplies", "smps"],
+    cabinet: ["cabinet", "cabinets", "case", "cases", "cabinets & cases"],
+    cooling: ["cooling", "cooler", "coolers", "cpu coolers", "cooling solutions", "aio"],
+    prebuilts: ["prebuilts", "prebuilt", "pre build", "pre-build", "prebuild", "prebuilt pcs", "pcs & builds", "custom pc", "gaming pc"],
+    laptop: ["laptop", "laptops"],
+    monitor: ["monitor", "monitors", "gaming monitors"],
+    keyboard: ["keyboard", "keyboards"],
+    mouse: ["mouse", "mice", "gaming mice"],
+    "case-fan": ["case-fan", "case fan", "case fans", "fans"],
+    "gpu-sag-bracket": ["gpu-sag-bracket", "gpu bracket", "gpu brackets", "bracket"],
+    cables: ["cables", "cable", "sleeved cables"],
+    "pre-owned": ["pre-owned", "used", "certified used", "used store"]
+  };
+
+  function matchesCategory(product, targetKey) {
+    if (!targetKey || targetKey === "All") return true;
+    const t = String(targetKey).toLowerCase().trim();
+    const pKey = String(product.categoryKey || "").toLowerCase().trim();
+    const pCat = String(product.category || "").toLowerCase().trim();
+    if (pKey === t || pCat === t) return true;
+
+    const aliases = CATEGORY_ALIASES[t];
+    if (aliases) {
+      return aliases.some(alias => pKey === alias || pCat === alias || pCat.includes(alias));
+    }
+    return false;
+  }
+
   function renderCarousels() {
     const trendingSection = document.getElementById("trending");
     const prebuiltSection = document.getElementById("prebuilts");
@@ -666,14 +700,14 @@
 
     if (prebuiltTrack) {
       prebuiltTrack.replaceChildren();
-      const prebuilts = products.filter(p => p.categoryKey === "prebuilts" || (p.category || "").toLowerCase().includes("prebuilt") || (p.category || "").toLowerCase().includes("pc"));
+      const prebuilts = products.filter(p => matchesCategory(p, "prebuilts"));
       prebuilts.forEach(p => prebuiltTrack.appendChild(createProductCard(p)));
       if (prebuiltSection) prebuiltSection.style.display = prebuilts.length ? "" : "none";
     }
 
     if (gpuTrack) {
       gpuTrack.replaceChildren();
-      const gpus = products.filter(p => p.categoryKey === "gpu" || (p.category || "").toLowerCase().includes("graphics") || (p.sections || []).includes("gpu"));
+      const gpus = products.filter(p => matchesCategory(p, "gpu") || (p.sections || []).includes("gpu"));
       gpus.forEach(p => gpuTrack.appendChild(createProductCard(p)));
       if (gpuSection) gpuSection.style.display = gpus.length ? "" : "none";
     }
@@ -838,14 +872,15 @@
     const uniqueCats = [
       { key: "All", label: "All Hardware" },
       ...window.NICKS_CATEGORIES.filter(c =>
-        products.some(p => p.categoryKey === c.id || (p.category || "").toLowerCase() === c.title.toLowerCase())
+        c.id === activeCategoryKey || products.some(p => matchesCategory(p, c.id))
       ).map(c => ({ key: c.id, label: c.title }))
     ];
 
-    // Also include any custom categories created in Admin Panel
+    // Include custom categories created in Admin Panel that don't match canonical IDs
     products.forEach(p => {
+      const matchesCanonical = window.NICKS_CATEGORIES.some(c => matchesCategory(p, c.id));
       const k = p.categoryKey || p.category;
-      if (k && !uniqueCats.some(u => u.key === k || u.label.toLowerCase() === (p.category || "").toLowerCase())) {
+      if (!matchesCanonical && k && !uniqueCats.some(u => u.key === k || u.label.toLowerCase() === (p.category || "").toLowerCase())) {
         uniqueCats.push({ key: k, label: p.category });
       }
     });
@@ -870,10 +905,7 @@
     const sortVal = catalogSortSelect?.value || "default";
 
     let list = products.filter(p => {
-      const catMatch =
-        activeCategoryKey === "All" ||
-        p.categoryKey === activeCategoryKey ||
-        (p.category || "").toLowerCase() === activeCategoryKey.toLowerCase();
+      const catMatch = matchesCategory(p, activeCategoryKey);
       const textMatch = !q || [p.name, p.category, p.brand, p.description].some(v => (v || "").toLowerCase().includes(q));
       return catMatch && textMatch;
     });
@@ -888,20 +920,41 @@
 
     catalogGrid.replaceChildren();
     if (catalogCountText) catalogCountText.textContent = `Showing ${list.length} product${list.length === 1 ? "" : "s"}`;
-    if (catalogEmptyState) catalogEmptyState.style.display = list.length ? "none" : "block";
+    if (catalogEmptyState) {
+      if (list.length) {
+        catalogEmptyState.style.display = "none";
+      } else {
+        catalogEmptyState.style.display = "block";
+        if (products.length > 0 && (activeCategoryKey !== "All" || q)) {
+          const catMeta = window.NICKS_CATEGORIES.find(c => c.id === activeCategoryKey);
+          const catLabel = catMeta ? catMeta.title : activeCategoryKey;
+          catalogEmptyState.innerHTML = `No products found${activeCategoryKey !== "All" ? ` in <strong>${catLabel}</strong>` : ""}${q ? ` matching "${q}"` : ""}. <button type="button" class="btn btn-dark btn-sm" id="resetExplorerFilterBtn" style="margin-left:10px;">Show All Hardware</button>`;
+          catalogEmptyState.querySelector("#resetExplorerFilterBtn")?.addEventListener("click", () => {
+            if (catalogSearchInput) catalogSearchInput.value = "";
+            jumpToCategory("All");
+          });
+        } else {
+          catalogEmptyState.textContent = "Catalog is currently empty. Tell us which products to add or open the Admin Panel to add your items.";
+        }
+      }
+    }
 
     list.forEach(p => catalogGrid.appendChild(createProductCard(p)));
   }
 
   function jumpToCategory(catKey) {
     activeCategoryKey = catKey || "All";
+    if (catalogSearchInput && catKey !== "All") catalogSearchInput.value = "";
     renderCatalogChips();
     renderCatalogGrid();
-    document.getElementById("shop-all")?.scrollIntoView({ behavior: "smooth" });
+    document.getElementById("shop-all")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   document.querySelectorAll("[data-jump-cat]").forEach(el => {
-    el.addEventListener("click", () => jumpToCategory(el.dataset.jumpCat));
+    el.addEventListener("click", (e) => {
+      if (el.tagName === "A") e.preventDefault();
+      jumpToCategory(el.dataset.jumpCat);
+    });
   });
 
   catalogSearchInput?.addEventListener("input", renderCatalogGrid);
