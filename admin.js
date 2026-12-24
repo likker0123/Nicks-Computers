@@ -5,9 +5,16 @@
 
 const STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.storageKey) || "nicks_computers_products_v4";
 const SERVICES_STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.servicesStorageKey) || "nicks_computers_services_v1";
-const PIN_STORAGE_KEY = "nicks_admin_pin";
-const AUTH_STORAGE_KEY = "nicks_admin_auth";
-const DEFAULT_PIN = "admin123";
+const PIN_STORAGE_KEY = "nicks_admin_pin_v2";
+const AUTH_STORAGE_KEY = "nicks_admin_auth_v2";
+const DEFAULT_PIN = "Ayush@9450";
+
+// Clear legacy default-PIN session keys so old browsers require the new password
+try {
+  localStorage.removeItem("nicks_admin_pin");
+  localStorage.removeItem("nicks_admin_auth");
+  sessionStorage.removeItem("nicks_admin_auth");
+} catch (_) {}
 
 // Initial Catalogue Baseline synced with catalog-data.js
 const DEFAULT_PRODUCTS = (window.NICKS_DEFAULT_PRODUCTS && window.NICKS_DEFAULT_PRODUCTS.length)
