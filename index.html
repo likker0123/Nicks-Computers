@@ -78,15 +78,14 @@
             <button type="button" class="account-drop-item" id="acctTrackOrderBtn">
               <span class="material-symbols-outlined">local_shipping</span> Track Order
             </button>
+            <a href="admin.html" class="account-drop-item" id="acctAdminBtn" style="display:none;color:#fca5a5;">
+              <span class="material-symbols-outlined">admin_panel_settings</span> Admin Panel
+            </a>
             <button type="button" class="account-drop-item account-logout" id="acctLogoutBtn">
               <span class="material-symbols-outlined">logout</span> Logout
             </button>
           </div>
         </div>
-        <a href="admin.html" class="admin-pill-link" title="Open Store Admin Panel (Alt + A)">
-          <span class="material-symbols-outlined" style="font-size:15px;">lock</span>
-          <span class="hide-sm">Admin</span>
-        </a>
         <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle Menu" aria-expanded="false">
           <span class="material-symbols-outlined">menu</span>
         </button>
@@ -518,13 +517,9 @@
     <section class="section" id="shop-all">
       <div class="section-header-row">
         <div>
-          <div class="section-kicker">LIVE INVENTORY &bull; ADMIN SYNCED</div>
+          <div class="section-kicker">LIVE INVENTORY</div>
           <h2 class="section-title">EXPLORE ALL HARDWARE</h2>
         </div>
-        <a href="admin.html" class="btn btn-dark btn-sm">
-          <span class="material-symbols-outlined" style="font-size:15px;">tune</span>
-          Manage Products &amp; Prices
-        </a>
       </div>
 
       <div class="catalogue-explorer">
@@ -662,7 +657,6 @@
           <a href="#" id="footerWaSocial" class="social-box" target="_blank" rel="noopener noreferrer" title="WhatsApp">WA</a>
           <a href="mailto:singhayush5304@gmail.com" class="social-box" title="Email">@</a>
           <a href="pc-builder.html" class="social-box" title="PC Builder">PC</a>
-          <a href="admin.html" class="social-box" title="Admin Panel">🔒</a>
         </div>
       </div>
 
@@ -687,9 +681,9 @@
       </div>
 
       <div class="footer-col">
-        <h4>MANAGEMENT</h4>
+        <h4>SERVICES &amp; TRUST</h4>
         <ul class="footer-links">
-          <li><a href="admin.html">Store Admin Panel 🔒</a></li>
+          <li><a href="#services">Expert PC Services</a></li>
           <li><a href="#sell">Sell Used Hardware</a></li>
           <li><a href="#certification">21-Point Quality Check</a></li>
           <li><a href="#reviews">Customer Reviews</a></li>
@@ -708,7 +702,7 @@
     </div>
 
     <div class="footer-bottom">
-      <span>&copy; <span id="year"></span> NICKS COMPUTERS. ALL RIGHTS RESERVED.</span>
+      <span id="footerSecretAdminTrigger" style="user-select:none;">&copy; <span id="year"></span> NICKS COMPUTERS. ALL RIGHTS RESERVED.</span>
       <div class="payment-badge">
         <span class="material-symbols-outlined" style="font-size:15px;">verified_user</span>
         UPI &bull; Cards &bull; GST Billing &bull; Pan-India Delivery

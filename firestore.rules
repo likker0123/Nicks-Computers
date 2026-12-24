@@ -87,6 +87,18 @@ service cloud.firestore {
     //   - lastLoginAt: int >= 0 or timestamp (optional)
     //   - updatedAt: int >= 0 or timestamp (optional)
     //
+    // Collection: services
+    // Document ID: {serviceId} (e.g., srv-assembly or slug + timestamp suffix)
+    // Fields:
+    //   - title: string (required, 1..200 chars) - Service display title
+    //   - price: string (required, 1..60 chars) - Formatted INR price (e.g., "₹1,299")
+    //   - id: string (optional, 1..128 chars, immutable, must equal serviceId if present)
+    //   - desc: string (optional, 0..1000 chars) - Service description
+    //   - duration: string (optional, 0..60 chars) - Estimated duration (e.g., "60 MINS")
+    //   - image: string (optional, 0..500000 chars) - Emoji (<=16 chars) or assets/, images/, https://, http://, data:image/
+    //   - createdAt: int >= 0 or timestamp (optional, immutable once set)
+    //   - updatedAt: int >= 0 or timestamp (optional)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -191,12 +203,12 @@ service cloud.firestore {
          request.resource.data[field] <= maxVal);
     }
 
-    // Validate product symbol/image (emoji <= 16 chars OR safe asset/image URL/data:image)
-    function isValidProductSymbol(sym) {
-      return sym is string &&
-        sym.size() <= 500000 &&
-        (sym.size() <= 16 ||
-         sym.matches("^(assets/|images/|https://|http://|data:image/).*"));
+    // Validate product symbol or service image (emoji <= 16 chars OR safe asset/image URL/data:image)
+    function isValidMediaOrEmoji(val) {
+      return val is string &&
+        val.size() <= 500000 &&
+        (val.size() <= 16 ||
+         val.matches("^(assets/|images/|https://|http://|data:image/).*"));
     }
 
     // Validate sections list on products (up to 10 short tags)
@@ -246,7 +258,7 @@ service cloud.firestore {
         (!('id' in data) || (data.id is string && data.id == productId && data.id.size() <= 128)) &&
         isValidOptionalString('description', 0, 3000) &&
         isValidOptionalString('badge', 0, 60) &&
-        (!('symbol' in data) || isValidProductSymbol(data.symbol)) &&
+        (!('symbol' in data) || isValidMediaOrEmoji(data.symbol)) &&
         isValidOptionalString('brand', 0, 100) &&
         isValidOptionalString('categoryKey', 0, 60) &&
         isValidOptionalString('stock', 0, 60) &&
@@ -330,6 +342,22 @@ service cloud.firestore {
         (!('provider' in data) || data.provider in ['email', 'google']) &&
         isValidOptionalTime('createdAt') &&
         isValidOptionalTime('lastLoginAt') &&
+        isValidOptionalTime('updatedAt');
+    }
+
+    function isValidService(data, serviceId) {
+      return hasRequiredFields(['title', 'price']) &&
+        hasOnlyAllowedFields([
+          'id', 'title', 'desc', 'price', 'duration', 'image',
+          'createdAt', 'updatedAt'
+        ]) &&
+        validStringLength('title', 1, 200) &&
+        validStringLength('price', 1, 60) &&
+        (!('id' in data) || (data.id is string && data.id == serviceId && data.id.size() >= 1 && data.id.size() <= 128)) &&
+        isValidOptionalString('desc', 0, 1000) &&
+        isValidOptionalString('duration', 0, 60) &&
+        (!('image' in data) || isValidMediaOrEmoji(data.image)) &&
+        isValidOptionalTime('createdAt') &&
         isValidOptionalTime('updatedAt');
     }
 
@@ -417,6 +445,22 @@ service cloud.firestore {
         (!('createdAt' in resource.data) || ('createdAt' in request.resource.data && request.resource.data.createdAt == resource.data.createdAt));
 
       allow delete: if isOwner(userId);
+    }
+
+    // 5. Expert PC Services
+    // Publicly readable on the storefront; only admins can create, update, or delete.
+    match /services/{serviceId} {
+      allow read: if true;
+
+      allow create: if isAdmin() &&
+        isValidService(request.resource.data, serviceId);
+
+      allow update: if isAdmin() &&
+        isValidService(request.resource.data, serviceId) &&
+        (!('id' in resource.data) || ('id' in request.resource.data && request.resource.data.id == resource.data.id)) &&
+        (!('createdAt' in resource.data) || ('createdAt' in request.resource.data && request.resource.data.createdAt == resource.data.createdAt));
+
+      allow delete: if isAdmin();
     }
 
     // ===============================================================

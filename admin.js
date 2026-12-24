@@ -4,6 +4,7 @@
    ============================================================== */
 
 const STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.storageKey) || "nicks_computers_products_v4";
+const SERVICES_STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.servicesStorageKey) || "nicks_computers_services_v1";
 const PIN_STORAGE_KEY = "nicks_admin_pin";
 const AUTH_STORAGE_KEY = "nicks_admin_auth";
 const DEFAULT_PIN = "admin123";
@@ -12,11 +13,15 @@ const DEFAULT_PIN = "admin123";
 const DEFAULT_PRODUCTS = (window.NICKS_DEFAULT_PRODUCTS && window.NICKS_DEFAULT_PRODUCTS.length)
   ? window.NICKS_DEFAULT_PRODUCTS
   : [];
+const DEFAULT_SERVICES = (window.NICKS_SERVICES && window.NICKS_SERVICES.length)
+  ? window.NICKS_SERVICES
+  : [];
 
 /* ==============================================================
    STATE MANAGEMENT
    ============================================================== */
 let products = [];
+let services = [];
 let activeCategory = "All";
 let searchQuery = "";
 let currentSort = "default";
@@ -142,6 +147,272 @@ function saveProducts(newProducts, skipCloudSync = false) {
     syncToFirebaseCloud(products);
   }
 }
+
+/* ==============================================================
+   EXPERT SERVICES PERSISTENCE & CHARGE CONTROLLER
+   ============================================================== */
+function loadServices() {
+  try {
+    const raw = localStorage.getItem(SERVICES_STORAGE_KEY);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  localStorage.setItem(SERVICES_STORAGE_KEY, JSON.stringify(DEFAULT_SERVICES));
+  return [...DEFAULT_SERVICES];
+}
+
+let serviceCloudTimer = null;
+function syncServicesToFirebaseCloud(list) {
+  if (!window.NICKS_FIREBASE || typeof window.NICKS_FIREBASE.syncAllServices !== "function") return;
+  if (serviceCloudTimer) clearTimeout(serviceCloudTimer);
+  serviceCloudTimer = setTimeout(async () => {
+    try {
+      await window.NICKS_FIREBASE.syncAllServices(list);
+    } catch (err) {
+      console.warn("Firebase services sync:", err.code || err.message);
+      if (err.code === "permission-denied") {
+        showToast("Service cloud save blocked — sign in via '🔥 Firebase Sign-In' or publish updated Rules.", "error");
+      }
+    }
+  }, 300);
+}
+
+function saveServices(newServices, skipCloudSync = false) {
+  services = newServices;
+  localStorage.setItem(SERVICES_STORAGE_KEY, JSON.stringify(services));
+  renderAdminServices();
+  if (!skipCloudSync) {
+    syncServicesToFirebaseCloud(services);
+  }
+}
+
+function adjustServiceCharge(serviceId, delta) {
+  const idx = services.findIndex(s => s.id === serviceId);
+  if (idx === -1) return;
+  const currentNum = extractNumericPrice(services[idx].price);
+  const nextNum = currentNum === null ? Math.max(100, delta) : Math.max(0, currentNum + delta);
+  const formatted = formatCurrency(nextNum);
+  services[idx].price = formatted;
+  saveServices([...services]);
+  showToast(`Updated "${services[idx].title}" charge to ${formatted}`, "success");
+  setTimeout(() => {
+    const rowEl = document.querySelector(`[data-service-id="${serviceId}"]`);
+    if (rowEl) {
+      rowEl.classList.remove("price-updated-flash");
+      void rowEl.offsetWidth;
+      rowEl.classList.add("price-updated-flash");
+    }
+  }, 10);
+}
+
+function setDirectServiceCharge(serviceId, val) {
+  const idx = services.findIndex(s => s.id === serviceId);
+  if (idx === -1) return;
+  const clean = (val || "").trim();
+  if (!clean) return;
+  services[idx].price = clean;
+  saveServices([...services]);
+  showToast(`Updated service charge to "${clean}"`, "success");
+}
+
+function renderAdminServices() {
+  const listEl = document.getElementById("adminServiceList");
+  const countBadge = document.getElementById("serviceCountBadge");
+  if (!listEl) return;
+  if (countBadge) countBadge.textContent = `${services.length} service${services.length === 1 ? "" : "s"}`;
+  listEl.replaceChildren();
+
+  if (!services.length) {
+    listEl.innerHTML = `<div class="empty-state"><p>No services configured. Click "➕ Add Service" or "↺ Reset Services".</p></div>`;
+    return;
+  }
+
+  const currentStep = parseInt(priceStepInput.value, 10) || 500;
+
+  services.forEach(srv => {
+    const row = document.createElement("article");
+    row.className = "admin-product-row";
+    row.setAttribute("data-service-id", srv.id);
+
+    const thumb = document.createElement("div");
+    thumb.className = "row-thumb";
+    if (srv.image && (srv.image.startsWith("assets/") || srv.image.startsWith("http") || srv.image.startsWith("data:"))) {
+      const img = document.createElement("img");
+      img.src = srv.image;
+      img.alt = srv.title;
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = "🛠️";
+    }
+
+    const info = document.createElement("div");
+    info.className = "row-info";
+    info.innerHTML = `
+      <div class="row-badge-cat">
+        <span class="row-cat">EXPERT SERVICE</span>
+        <span class="row-badge">${srv.duration || "60 MINS"}</span>
+      </div>
+      <h4 class="row-name" title="${srv.title}">${srv.title}</h4>
+      <p class="row-desc" title="${srv.desc || ""}">${srv.desc || ""}</p>
+    `;
+
+    const priceBox = document.createElement("div");
+    priceBox.className = "row-price-controller";
+
+    const stepperMain = document.createElement("div");
+    stepperMain.className = "price-stepper-main";
+
+    const minusBtn = document.createElement("button");
+    minusBtn.type = "button";
+    minusBtn.className = "btn-step btn-step-minus";
+    minusBtn.textContent = "−";
+    minusBtn.title = `Decrease charge by ₹${currentStep}`;
+    minusBtn.addEventListener("click", () => adjustServiceCharge(srv.id, -currentStep));
+
+    const priceInputWrap = document.createElement("div");
+    priceInputWrap.className = "price-input-box";
+    const priceInput = document.createElement("input");
+    priceInput.type = "text";
+    priceInput.value = srv.price || "";
+    priceInput.setAttribute("aria-label", `Charge for ${srv.title}`);
+    priceInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        setDirectServiceCharge(srv.id, priceInput.value);
+        priceInput.blur();
+      }
+    });
+    priceInput.addEventListener("blur", () => {
+      if (priceInput.value.trim() !== srv.price) {
+        setDirectServiceCharge(srv.id, priceInput.value);
+      }
+    });
+    priceInputWrap.appendChild(priceInput);
+
+    const plusBtn = document.createElement("button");
+    plusBtn.type = "button";
+    plusBtn.className = "btn-step btn-step-plus";
+    plusBtn.textContent = "+";
+    plusBtn.title = `Increase charge by ₹${currentStep}`;
+    plusBtn.addEventListener("click", () => adjustServiceCharge(srv.id, currentStep));
+
+    stepperMain.append(minusBtn, priceInputWrap, plusBtn);
+
+    const chipsRow = document.createElement("div");
+    chipsRow.className = "row-quick-chips";
+    [
+      { label: "+₹100", delta: 100 },
+      { label: "+₹500", delta: 500 },
+      { label: "−₹100", delta: -100 },
+      { label: "−₹500", delta: -500 }
+    ].forEach(cs => {
+      const cBtn = document.createElement("button");
+      cBtn.type = "button";
+      cBtn.className = "chip-stepper-btn";
+      cBtn.textContent = cs.label;
+      cBtn.addEventListener("click", () => adjustServiceCharge(srv.id, cs.delta));
+      chipsRow.appendChild(cBtn);
+    });
+
+    priceBox.append(stepperMain, chipsRow);
+
+    const actions = document.createElement("div");
+    actions.className = "row-actions";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn-icon";
+    editBtn.title = "Edit service details";
+    editBtn.textContent = "✏️";
+    editBtn.addEventListener("click", () => openEditServiceModal(srv.id));
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn-icon btn-icon-danger";
+    delBtn.title = "Delete service";
+    delBtn.textContent = "🗑️";
+    delBtn.addEventListener("click", () => {
+      if (!confirm(`Delete "${srv.title}"?`)) return;
+      saveServices(services.filter(x => x.id !== srv.id));
+      showToast(`Deleted "${srv.title}"`, "success");
+    });
+
+    actions.append(editBtn, delBtn);
+    row.append(thumb, info, priceBox, actions);
+    listEl.appendChild(row);
+  });
+}
+
+const serviceModal = document.getElementById("serviceModal");
+const serviceForm = document.getElementById("serviceForm");
+const editServiceId = document.getElementById("editServiceId");
+const formSrvTitle = document.getElementById("formSrvTitle");
+const formSrvPrice = document.getElementById("formSrvPrice");
+const formSrvDuration = document.getElementById("formSrvDuration");
+const formSrvImage = document.getElementById("formSrvImage");
+const formSrvDesc = document.getElementById("formSrvDesc");
+
+function openAddServiceModal() {
+  document.getElementById("serviceModalTitle").textContent = "Add New Service ✦";
+  serviceForm.reset();
+  editServiceId.value = "";
+  formSrvPrice.value = "₹1,499";
+  formSrvDuration.value = "60 MINS";
+  formSrvImage.value = "assets/service-assembly.jpg";
+  serviceModal.style.display = "flex";
+}
+
+function openEditServiceModal(serviceId) {
+  const srv = services.find(s => s.id === serviceId);
+  if (!srv) return;
+  document.getElementById("serviceModalTitle").textContent = "Edit Service Details";
+  editServiceId.value = srv.id;
+  formSrvTitle.value = srv.title || "";
+  formSrvPrice.value = srv.price || "";
+  formSrvDuration.value = srv.duration || "60 MINS";
+  formSrvImage.value = srv.image || "assets/service-assembly.jpg";
+  formSrvDesc.value = srv.desc || "";
+  serviceModal.style.display = "flex";
+}
+
+document.getElementById("openAddServiceModalBtn")?.addEventListener("click", openAddServiceModal);
+document.getElementById("closeServiceModal")?.addEventListener("click", () => { serviceModal.style.display = "none"; });
+document.getElementById("cancelServiceBtn")?.addEventListener("click", () => { serviceModal.style.display = "none"; });
+document.getElementById("resetServicesBtn")?.addEventListener("click", () => {
+  if (!confirm("Restore the default 5 Expert Services and charges?")) return;
+  saveServices([...DEFAULT_SERVICES]);
+  showToast("Restored default Expert Services", "success");
+});
+serviceModal?.addEventListener("click", (e) => {
+  if (e.target === serviceModal) serviceModal.style.display = "none";
+});
+
+serviceForm?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const id = editServiceId.value.trim();
+  const title = formSrvTitle.value.trim();
+  const price = formSrvPrice.value.trim() || "₹1,499";
+  const duration = formSrvDuration.value.trim() || "60 MINS";
+  const image = formSrvImage.value.trim() || "assets/service-assembly.jpg";
+  const desc = formSrvDesc.value.trim();
+  if (!title) return showToast("Please enter a service title", "error");
+
+  if (id) {
+    const idx = services.findIndex(s => s.id === id);
+    if (idx !== -1) {
+      services[idx] = { ...services[idx], title, price, duration, image, desc };
+      saveServices([...services]);
+      showToast(`Updated "${title}"`, "success");
+    }
+  } else {
+    const newId = "srv-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") + "-" + Date.now().toString(36).slice(-3);
+    saveServices([{ id: newId, title, price, duration, image, desc }, ...services]);
+    showToast(`Added service "${title}"!`, "success");
+  }
+  serviceModal.style.display = "none";
+});
 
 /* ==============================================================
    PRICE UTILITIES (PARSE, INCREASE, DECREASE, FORMAT)
@@ -1040,6 +1311,7 @@ adminSortSelect.addEventListener("change", (e) => {
 
 priceStepInput.addEventListener("change", () => {
   renderAdminProducts();
+  renderAdminServices();
 });
 
 // Modal open/close listeners
@@ -1071,6 +1343,10 @@ window.addEventListener("storage", (e) => {
     updateCategoryDropdowns();
     renderAdminProducts();
   }
+  if (e.key === SERVICES_STORAGE_KEY) {
+    services = loadServices();
+    renderAdminServices();
+  }
 });
 
 // Listen to live Firebase Firestore sync & status
@@ -1080,6 +1356,13 @@ window.addEventListener("nicks:products-synced", (e) => {
     updateMetrics();
     updateCategoryDropdowns();
     renderAdminProducts();
+  }
+});
+
+window.addEventListener("nicks:services-synced", (e) => {
+  if (e.detail && Array.isArray(e.detail.services)) {
+    services = e.detail.services;
+    renderAdminServices();
   }
 });
 
@@ -1147,6 +1430,8 @@ wireFirebaseAuthWatcher();
    ============================================================== */
 checkAuth();
 products = loadProducts();
+services = loadServices();
 updateMetrics();
 updateCategoryDropdowns();
 renderAdminProducts();
+renderAdminServices();

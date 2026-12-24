@@ -18,6 +18,7 @@ window.NICKS_CONFIG = {
   // Get one from Google Cloud Console > APIs & Services > Credentials.
   googleClientId: "",
   storageKey: "nicks_computers_products_v4",
+  servicesStorageKey: "nicks_computers_services_v1",
   cartStorageKey: "nicks_computers_cart",
   wishlistStorageKey: "nicks_computers_wishlist",
   compareStorageKey: "nicks_computers_compare",
@@ -174,6 +175,24 @@ window.nicksLoadProducts = function () {
     localStorage.setItem(window.NICKS_CONFIG.storageKey, JSON.stringify(window.NICKS_DEFAULT_PRODUCTS));
   } catch (e) {}
   return [...window.NICKS_DEFAULT_PRODUCTS];
+};
+
+window.nicksLoadServices = function () {
+  try {
+    const raw = localStorage.getItem(window.NICKS_CONFIG.servicesStorageKey);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.warn("Services load fallback:", e);
+  }
+  try {
+    localStorage.setItem(window.NICKS_CONFIG.servicesStorageKey, JSON.stringify(window.NICKS_SERVICES));
+  } catch (e) {}
+  return [...window.NICKS_SERVICES];
 };
 
 window.nicksParsePrice = function (priceStr) {

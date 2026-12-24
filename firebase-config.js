@@ -51,6 +51,14 @@ isAnalyticsSupported()
   .catch(() => {});
 
 const STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.storageKey) || "nicks_computers_products_v4";
+const SERVICES_STORAGE_KEY = (window.NICKS_CONFIG && window.NICKS_CONFIG.servicesStorageKey) || "nicks_computers_services_v1";
+
+function dispatchServicesUpdated(services) {
+  try {
+    localStorage.setItem(SERVICES_STORAGE_KEY, JSON.stringify(services));
+  } catch (e) {}
+  window.dispatchEvent(new CustomEvent("nicks:services-synced", { detail: { services } }));
+}
 
 function dispatchProductsUpdated(products) {
   try {
@@ -129,6 +137,59 @@ async function syncAllProducts(productsList) {
       ...p,
       updatedAt: now - idx,
       createdAt: p.createdAt || now - idx
+    });
+  });
+
+  await batch.commit();
+  return true;
+}
+
+/* ==============================================================
+   FIRESTORE SERVICES SYNC
+   ============================================================== */
+let unsubscribeServices = null;
+
+function subscribeServices(onUpdate) {
+  if (unsubscribeServices) unsubscribeServices();
+  const colRef = collection(db, "services");
+  unsubscribeServices = onSnapshot(
+    colRef,
+    (snapshot) => {
+      if (snapshot.empty) return;
+      const list = [];
+      snapshot.forEach((docSnap) => {
+        list.push({ id: docSnap.id, ...docSnap.data() });
+      });
+      list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      dispatchServicesUpdated(list);
+      if (typeof onUpdate === "function") onUpdate(list);
+    },
+    (error) => {
+      console.warn("Firestore services listener:", error.code || error.message);
+    }
+  );
+  return unsubscribeServices;
+}
+
+async function syncAllServices(servicesList) {
+  const colRef = collection(db, "services");
+  const existingSnap = await getDocs(colRef);
+  const batch = writeBatch(db);
+  const nextIds = new Set(servicesList.map((s) => s.id));
+
+  existingSnap.forEach((docSnap) => {
+    if (!nextIds.has(docSnap.id)) {
+      batch.delete(docSnap.ref);
+    }
+  });
+
+  const now = Date.now();
+  servicesList.forEach((s, idx) => {
+    const { orderIndex, ...cleanService } = s;
+    batch.set(doc(db, "services", s.id), {
+      ...cleanService,
+      updatedAt: now,
+      createdAt: cleanService.createdAt || (now + idx)
     });
   });
 
@@ -237,6 +298,8 @@ window.NICKS_FIREBASE = {
   upsertProduct,
   removeProduct,
   syncAllProducts,
+  subscribeServices,
+  syncAllServices,
   saveOrder,
   fetchOrders,
   saveAddress,
@@ -248,5 +311,6 @@ window.NICKS_FIREBASE = {
   listenAuth
 };
 
-// Auto-start real-time product sync on storefront & builder pages
+// Auto-start real-time product & service sync on storefront & builder pages
 subscribeProducts();
+subscribeServices();

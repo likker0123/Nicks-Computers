@@ -683,13 +683,15 @@
     const track = document.getElementById("servicesTrack");
     if (!track) return;
     track.replaceChildren();
-    window.NICKS_SERVICES.forEach(srv => {
+    const servicesList = typeof window.nicksLoadServices === "function" ? window.nicksLoadServices() : (window.NICKS_SERVICES || []);
+    servicesList.forEach(srv => {
       const card = document.createElement("article");
       card.className = "service-card";
       const waHref = window.nicksWhatsappUrl(`Hi Nicks Computers! I want to book: ${srv.title} (${srv.price}). Please share available slots.`);
+      const imgSrc = srv.image || "assets/service-assembly.jpg";
       card.innerHTML = `
         <div class="service-media">
-          <img src="${srv.image}" alt="${srv.title}" loading="lazy">
+          <img src="${imgSrc}" alt="${srv.title}" loading="lazy">
           <div class="service-pills-top">
             <span class="service-tag-pill">SERVICE</span>
             <span class="service-price-tag">From ${srv.price}</span>
@@ -697,9 +699,9 @@
         </div>
         <div class="service-body">
           <h3>${srv.title}</h3>
-          <p>${srv.desc}</p>
+          <p>${srv.desc || ""}</p>
           <div class="service-footer">
-            <span>${srv.duration}</span>
+            <span>${srv.duration || "60 MINS"}</span>
             <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="service-book-btn">BOOK SERVICE &rarr;</a>
           </div>
         </div>
@@ -1129,6 +1131,9 @@
     const avatar = document.getElementById("acctAvatar");
     const nameEl = document.getElementById("acctName");
     const emailEl = document.getElementById("acctEmail");
+    const adminMenuBtn = document.getElementById("acctAdminBtn");
+    const isAdminUser = user && (user.email || "").toLowerCase() === (CFG.email || "").toLowerCase();
+    if (adminMenuBtn) adminMenuBtn.style.display = isAdminUser ? "flex" : "none";
     if (user) {
       if (dot) dot.style.display = "block";
       if (avatar) {
@@ -2213,10 +2218,18 @@
       refreshAllViews();
       showToast("Store inventory synced with Admin updates!");
     }
+    if (e.key === CFG.servicesStorageKey) {
+      renderServices();
+      showToast("Service charges updated!");
+    }
   });
 
   window.addEventListener("nicks:products-synced", () => {
     refreshAllViews();
+  });
+
+  window.addEventListener("nicks:services-synced", () => {
+    renderServices();
   });
 
   window.addEventListener("keydown", (e) => {
@@ -2228,6 +2241,20 @@
     if ((e.altKey && e.key.toLowerCase() === "a") || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "a")) {
       window.location.href = "admin.html";
     }
+  });
+
+  // Private owner trigger: triple-click copyright line in footer to open Admin Panel
+  let secretTapCount = 0;
+  let secretTapTimer = null;
+  document.getElementById("footerSecretAdminTrigger")?.addEventListener("click", () => {
+    secretTapCount++;
+    if (secretTapTimer) clearTimeout(secretTapTimer);
+    if (secretTapCount >= 3) {
+      secretTapCount = 0;
+      window.location.href = "admin.html";
+      return;
+    }
+    secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 1200);
   });
 
   // Initial Boot

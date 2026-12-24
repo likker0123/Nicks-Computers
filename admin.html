@@ -142,6 +142,9 @@
           <button id="openBulkPriceBtn" class="button button-secondary">
             <span>⚡</span> Bulk Price Increase / Decrease
           </button>
+          <a href="#adminServicesSection" class="button button-secondary" style="text-decoration:none;">
+            <span>🛠️</span> Service Charges
+          </a>
         </div>
 
         <div class="toolbar-right">
@@ -206,6 +209,25 @@
 
         <div id="adminEmptyState" class="empty-state" style="display: none;">
           <p>No products match your search or filter. Try a different query or add a new product.</p>
+        </div>
+      </section>
+
+      <!-- Expert Services & Service Charges Controller -->
+      <section class="admin-products-section" id="adminServicesSection" style="margin-top: 28px;">
+        <div class="section-title-row" style="flex-wrap:wrap;gap:12px;">
+          <div>
+            <h3>🛠️ Expert Services &amp; Service Charges Controller</h3>
+            <small style="color:var(--admin-muted);font-size:12px;">Increase, decrease, or edit service charges for Deep Cleaning, GPU Repasting, Diagnosis, &amp; PC Assembly.</small>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span id="serviceCountBadge" class="count-badge">0 services</span>
+            <button type="button" id="openAddServiceModalBtn" class="button button-primary button-sm">➕ Add Service</button>
+            <button type="button" id="resetServicesBtn" class="button button-secondary button-sm btn-danger-soft">↺ Reset Services</button>
+          </div>
+        </div>
+
+        <div id="adminServiceList" class="admin-product-list">
+          <!-- Dynamically populated service charge rows -->
         </div>
       </section>
 
@@ -508,6 +530,50 @@
           <div class="modal-form-actions">
             <button type="button" class="button button-secondary" id="cancelPinBtn">Cancel</button>
             <button type="submit" class="button button-primary">Update Password</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: ADD / EDIT SERVICE
+       ========================================== -->
+  <div id="serviceModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="serviceModalTitle">Add / Edit Service</h3>
+        <button type="button" class="modal-close-btn" id="closeServiceModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <form id="serviceForm">
+          <input type="hidden" id="editServiceId" value="">
+          <div class="form-group">
+            <label for="formSrvTitle">Service Title *</label>
+            <input type="text" id="formSrvTitle" placeholder="e.g. FULL PC DEEP CLEANING SERVICE" required>
+          </div>
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label for="formSrvPrice">Service Charge *</label>
+              <input type="text" id="formSrvPrice" placeholder="e.g. ₹1,299" required>
+            </div>
+            <div class="form-group flex-1">
+              <label for="formSrvDuration">Duration</label>
+              <input type="text" id="formSrvDuration" placeholder="e.g. 60 MINS" value="60 MINS">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="formSrvImage">Image Path / URL</label>
+            <input type="text" id="formSrvImage" placeholder="assets/service-assembly.jpg" value="assets/service-assembly.jpg">
+          </div>
+          <div class="form-group">
+            <label for="formSrvDesc">Service Description</label>
+            <textarea id="formSrvDesc" rows="3" placeholder="What is included in this service..."></textarea>
+          </div>
+          <div class="modal-form-actions">
+            <button type="button" class="button button-secondary" id="cancelServiceBtn">Cancel</button>
+            <button type="submit" class="button button-primary">Save Service ✦</button>
           </div>
         </form>
       </div>
