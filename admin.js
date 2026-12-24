@@ -128,6 +128,20 @@ function loadProducts() {
   return [...DEFAULT_PRODUCTS];
 }
 
+function handleCloudSyncError(err, label = "Cloud save") {
+  console.warn(`Firebase ${label} skipped/blocked:`, err.code || err.message);
+  if (err.code !== "permission-denied") return;
+  const user = window.NICKS_FIREBASE && window.NICKS_FIREBASE.auth && window.NICKS_FIREBASE.auth.currentUser;
+  const adminEmail = (window.NICKS_CONFIG && window.NICKS_CONFIG.email) || "singhayush5304@gmail.com";
+  if (!user) {
+    showToast(`${label} saved locally — click '🔥 Firebase Sign-In' (${adminEmail}) above to sync to Firebase.`, "error");
+  } else if ((user.email || "").toLowerCase() !== adminEmail.toLowerCase()) {
+    showToast(`${label} blocked — signed in as ${user.email}; sign in with ${adminEmail}.`, "error");
+  } else {
+    showToast(`${label} blocked by Firestore Rules — publish latest firestore.rules in Firebase Console.`, "error");
+  }
+}
+
 let cloudSyncTimer = null;
 function syncToFirebaseCloud(list) {
   if (!window.NICKS_FIREBASE || typeof window.NICKS_FIREBASE.syncAllProducts !== "function") return;
@@ -136,10 +150,7 @@ function syncToFirebaseCloud(list) {
     try {
       await window.NICKS_FIREBASE.syncAllProducts(list);
     } catch (err) {
-      console.warn("Firebase cloud write skipped/blocked:", err.code || err.message);
-      if (err.code === "permission-denied") {
-        showToast("Cloud save blocked by Firestore Rules — sign in via '🔥 Firebase Sign-In' or update Rules.", "error");
-      }
+      handleCloudSyncError(err, "Product cloud save");
     }
   }, 300);
 }
@@ -178,10 +189,7 @@ function syncServicesToFirebaseCloud(list) {
     try {
       await window.NICKS_FIREBASE.syncAllServices(list);
     } catch (err) {
-      console.warn("Firebase services sync:", err.code || err.message);
-      if (err.code === "permission-denied") {
-        showToast("Service cloud save blocked — sign in via '🔥 Firebase Sign-In' or publish updated Rules.", "error");
-      }
+      handleCloudSyncError(err, "Service cloud save");
     }
   }, 300);
 }
@@ -1373,19 +1381,39 @@ window.addEventListener("nicks:services-synced", (e) => {
   }
 });
 
+let lastFirebaseStatus = "connecting";
+let lastFirebaseDetail = "";
+
 function updateFirebaseStatusUI(status, detail) {
+  if (status) lastFirebaseStatus = status;
+  if (detail !== undefined) lastFirebaseDetail = detail;
+
   const badge = document.getElementById("firebaseSyncBadge");
   if (!badge) return;
-  if (status === "connected") {
-    badge.style.color = "#34d399";
-    badge.style.borderColor = "rgba(16, 185, 129, 0.35)";
-    badge.innerHTML = `<span class="pulse-dot"></span> Firebase Connected`;
-    badge.title = `Connected to Cloud Firestore (${detail})`;
-  } else if (status === "error") {
+
+  const user = window.NICKS_FIREBASE && window.NICKS_FIREBASE.auth && window.NICKS_FIREBASE.auth.currentUser;
+  const adminEmail = (window.NICKS_CONFIG && window.NICKS_CONFIG.email) || "singhayush5304@gmail.com";
+  const isAdminSignedIn = Boolean(user && (user.email || "").toLowerCase() === adminEmail.toLowerCase());
+
+  if (lastFirebaseStatus === "connected") {
+    if (isAdminSignedIn) {
+      badge.style.color = "#34d399";
+      badge.style.borderColor = "rgba(16, 185, 129, 0.35)";
+      badge.innerHTML = `<span class="pulse-dot"></span> Firebase Cloud Ready`;
+      badge.title = `Connected & signed in as ${user.email} (${lastFirebaseDetail})`;
+    } else {
+      badge.style.color = "#fbbf24";
+      badge.style.borderColor = "rgba(245, 158, 11, 0.4)";
+      badge.innerHTML = `<span class="pulse-dot" style="background:#f59e0b;box-shadow:0 0 8px #f59e0b;"></span> Read-Only (Sign In Required)`;
+      badge.title = user
+        ? `Signed in as ${user.email} — cloud writes require ${adminEmail}`
+        : `Click '🔥 Firebase Sign-In' (${adminEmail}) to save changes to Firebase`;
+    }
+  } else if (lastFirebaseStatus === "error") {
     badge.style.color = "#fbbf24";
     badge.style.borderColor = "rgba(245, 158, 11, 0.4)";
     badge.innerHTML = `<span class="pulse-dot" style="background:#f59e0b;box-shadow:0 0 8px #f59e0b;"></span> Local + Setup Rules`;
-    badge.title = `Firestore listener note: ${detail}`;
+    badge.title = `Firestore listener note: ${lastFirebaseDetail}`;
   }
 }
 
@@ -1420,6 +1448,7 @@ function wireFirebaseAuthWatcher() {
     updateFirebaseStatusUI(window.NICKS_FIREBASE.status, window.NICKS_FIREBASE.statusDetail);
   }
   window.NICKS_FIREBASE.listenAuth((user) => {
+    updateFirebaseStatusUI();
     if (!fbAdminAuthBtn) return;
     if (user) {
       fbAdminAuthBtn.textContent = `🔥 ${user.email || "Firebase Connected"}`;

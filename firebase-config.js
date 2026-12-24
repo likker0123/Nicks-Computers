@@ -122,10 +122,15 @@ async function removeProduct(productId) {
 async function syncAllProducts(productsList) {
   const colRef = collection(db, "products");
   const existingSnap = await getDocs(colRef);
+  const existingCreatedAt = new Map();
   const batch = writeBatch(db);
   const nextIds = new Set(productsList.map((p) => p.id));
 
   existingSnap.forEach((docSnap) => {
+    const data = docSnap.data();
+    if (data && data.createdAt !== undefined) {
+      existingCreatedAt.set(docSnap.id, data.createdAt);
+    }
     if (!nextIds.has(docSnap.id)) {
       batch.delete(docSnap.ref);
     }
@@ -133,10 +138,13 @@ async function syncAllProducts(productsList) {
 
   const now = Date.now();
   productsList.forEach((p, idx) => {
+    const preservedCreatedAt = existingCreatedAt.has(p.id)
+      ? existingCreatedAt.get(p.id)
+      : (p.createdAt !== undefined ? p.createdAt : (now - idx));
     batch.set(doc(db, "products", p.id), {
       ...p,
       updatedAt: now - idx,
-      createdAt: p.createdAt || now - idx
+      createdAt: preservedCreatedAt
     });
   });
 
@@ -174,10 +182,15 @@ function subscribeServices(onUpdate) {
 async function syncAllServices(servicesList) {
   const colRef = collection(db, "services");
   const existingSnap = await getDocs(colRef);
+  const existingCreatedAt = new Map();
   const batch = writeBatch(db);
   const nextIds = new Set(servicesList.map((s) => s.id));
 
   existingSnap.forEach((docSnap) => {
+    const data = docSnap.data();
+    if (data && data.createdAt !== undefined) {
+      existingCreatedAt.set(docSnap.id, data.createdAt);
+    }
     if (!nextIds.has(docSnap.id)) {
       batch.delete(docSnap.ref);
     }
@@ -186,10 +199,13 @@ async function syncAllServices(servicesList) {
   const now = Date.now();
   servicesList.forEach((s, idx) => {
     const { orderIndex, ...cleanService } = s;
+    const preservedCreatedAt = existingCreatedAt.has(s.id)
+      ? existingCreatedAt.get(s.id)
+      : (cleanService.createdAt !== undefined ? cleanService.createdAt : (now + idx));
     batch.set(doc(db, "services", s.id), {
       ...cleanService,
       updatedAt: now,
-      createdAt: cleanService.createdAt || (now + idx)
+      createdAt: preservedCreatedAt
     });
   });
 
